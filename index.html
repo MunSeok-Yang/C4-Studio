@@ -116,7 +116,7 @@ header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px
         <p class="lead">C4 스튜디오는 시스템 컨텍스트부터 컨테이너, 컴포넌트, 배포까지 소프트웨어 아키텍처를 단계별로 그리는 다이어그램 편집기예요. 끌어다 놓고 선으로 잇기만 하면 C4 표기법에 맞는 다이어그램이 완성되고, 프로젝트 단위로 팀과 함께 관리할 수 있어요.</p>
         <div class="cta"><button class="btn primary" data-go="start">시작하기</button><button class="btn ghost" data-go="learn">C4 모델 알아보기</button></div>
       </div>
-      <figure class="heroart" style="margin:0"><div id="hArt"></div><figcaption>예시: 쇼핑몰 시스템의 L2 컨테이너 다이어그램</figcaption></figure>
+      <figure class="heroart" style="margin:0"><div id="hArt" class="zoomable" data-lb="0" tabindex="0" role="button" aria-label="예시 컨테이너 다이어그램 크게 보기"></div><figcaption>예시: 쇼핑몰 시스템의 L2 컨테이너 다이어그램</figcaption></figure>
     </div>
   </section>
 
@@ -156,6 +156,31 @@ header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px
   </section>
 
   <section class="hend"><div class="hwrap"><h2>지금 바로 아키텍처를 그려 보세요</h2><div class="cta"><button class="btn primary" data-go="start">시작하기</button></div></div></section>
+</div>
+<style>
+.zoomable{cursor:zoom-in;position:relative}
+.zoomable:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+.zoomable .zhint{position:absolute;right:10px;bottom:10px;background:#0a2540d9;color:#fff;font-size:12px;font-weight:600;padding:4px 9px;border-radius:7px;opacity:0;transition:opacity .15s;pointer-events:none}
+.zoomable:hover .zhint,.zoomable:focus-visible .zhint{opacity:1}
+@media(hover:none){.zoomable .zhint{opacity:1}}
+.lb{position:fixed;inset:0;z-index:45;background:#06182bf2;display:grid;grid-template-rows:auto 1fr;color:#fff}
+.lb[hidden]{display:none}
+.lbbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;flex-wrap:wrap}
+.lbbar b{font-size:15px}
+.lbbar div{display:flex;gap:6px;align-items:center}
+.lbbar button{border:1px solid #2a4c70;background:#0f3152;color:#fff;border-radius:8px;min-width:42px;height:42px;padding:0 10px;font-weight:600}
+.lbbar span{min-width:52px;text-align:center;font-size:13px;font-weight:600}
+.lbv{overflow:auto;display:grid;padding:20px;position:relative;min-height:0}
+.lbs{margin:auto;background:#fbfcfe;border-radius:12px;padding:16px;box-sizing:content-box}
+.lbs svg{width:100%;height:auto;display:block}
+.lbn{position:fixed;top:50%;transform:translateY(-50%);width:48px;height:64px;border:0;border-radius:10px;background:#0f3152cc;color:#fff;font-size:30px;z-index:1}
+.lbn.lbl{left:10px}.lbn.lbr{right:10px}
+@media(max-width:600px){.lbn{width:38px;height:52px;font-size:24px;background:#0f3152aa}}
+</style>
+<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-labelledby="lbt">
+  <div class="lbbar"><b id="lbt"></b><div><button id="lbo" aria-label="축소">−</button><span id="lbz">100%</span><button id="lbi" aria-label="확대">+</button><button id="lbf">화면에 맞춤</button><button id="lbc" aria-label="닫기">✕</button></div></div>
+  <div class="lbv" id="lbv"><div class="lbs" id="lbs"></div></div>
+  <button class="lbn lbl" id="lbp" aria-label="이전 그림">‹</button><button class="lbn lbr" id="lbn" aria-label="다음 그림">›</button>
 </div>
 <div class="app">
 <header>
@@ -1273,14 +1298,42 @@ const homeOpen=()=>!$('#home').hidden;
 function miniSvg(d,label){const b=bbox(d),p=24;return `<svg viewBox="${b.x-p} ${b.y-p} ${b.w+p*2} ${b.h+p*2}" role="img" aria-label="${esc(label)}" xmlns="http://www.w3.org/2000/svg"><defs>${MARKERS}</defs>${diagramSvg(d,false)}</svg>`}
 function renderHome(){
   const ds=sample().diagrams;
-  $('#hArt').innerHTML=miniSvg(ds[1],'쇼핑몰 시스템 컨테이너 다이어그램 예시');
+  $('#hArt').innerHTML=miniSvg(ds[1],'쇼핑몰 시스템 컨테이너 다이어그램 예시')+'<span class="zhint">눌러서 크게 보기</span>';
   const info=[
     ['L1','시스템 컨텍스트','우리 시스템과 사용자, 외부 시스템의 관계를 한 장에 보여 줘요.','기획자·경영진 등 누구나'],
     ['L2','컨테이너','시스템을 이루는 웹 앱, API 서버, DB 같은 실행 단위와 통신 방식을 보여 줘요.','개발자·아키텍트·운영팀'],
     ['L3','컴포넌트','컨테이너 하나를 열어 내부 모듈과 그 책임을 보여 줘요.','해당 컨테이너를 만드는 개발자'],
     ['배포','배포','컨테이너가 어떤 서버·클러스터·리전에 몇 개씩 올라가는지 보여 줘요.','운영·인프라 담당자']];
-  $('#hLevels').innerHTML=info.map((x,i)=>`<article class="lv"><div class="th">${miniSvg(ds[i],x[1]+' 다이어그램 예시')}</div><div class="tx"><small>${x[0]}</small><h3>${x[1]}</h3><p>${x[2]}</p><p style="margin-top:8px"><b>주로 보는 사람</b> · ${x[3]}</p></div></article>`).join('');
+  LB=[['예시 · L2 컨테이너 다이어그램 (쇼핑몰 시스템)',ds[1]],...info.map((x,i)=>[(x[0]==='배포'?'':x[0]+' ')+x[1]+' 다이어그램 예시',ds[i]])];
+  $('#hLevels').innerHTML=info.map((x,i)=>`<article class="lv"><div class="th zoomable" data-lb="${i+1}" tabindex="0" role="button" aria-label="${x[1]} 다이어그램 크게 보기">${miniSvg(ds[i],x[1]+' 다이어그램 예시')}<span class="zhint">크게 보기</span></div><div class="tx"><small>${x[0]}</small><h3>${x[1]}</h3><p>${x[2]}</p><p style="margin-top:8px"><b>주로 보는 사람</b> · ${x[3]}</p></div></article>`).join('');
 }
+/* lightbox */
+let LB=[],lbI=0,lbK=1,lbAr=1.5,lbBack=null;
+function lbFit(){const v=$('#lbv'),w=v.clientWidth-40-32,h=v.clientHeight-40-32;return Math.max(200,Math.min(w,h*lbAr))}
+function lbSize(){$('#lbs').style.width=Math.round(lbFit()*lbK)+'px';$('#lbz').textContent=Math.round(lbK*100)+'%'}
+function lbShow(i){
+  lbI=(i+LB.length)%LB.length;const [t,d]=LB[lbI];
+  $('#lbt').textContent=t;$('#lbs').innerHTML=miniSvg(d,t);
+  const b=bbox(d);lbAr=(b.w+48)/(b.h+48);lbK=1;
+  $('#lb').hidden=false;lbSize();$('#lbv').scrollTo(0,0);
+}
+function lbOpen(i){lbBack=document.activeElement;lbShow(i);$('#lbc').focus()}
+function lbClose(){$('#lb').hidden=true;lbBack?.focus?.()}
+function lbZoom(f){const v=$('#lbv'),cx=(v.scrollLeft+v.clientWidth/2)/v.scrollWidth,cy=(v.scrollTop+v.clientHeight/2)/v.scrollHeight;
+  lbK=Math.min(4,Math.max(.5,lbK*f));lbSize();v.scrollLeft=cx*v.scrollWidth-v.clientWidth/2;v.scrollTop=cy*v.scrollHeight-v.clientHeight/2}
+$('#home').addEventListener('click',ev=>{const z=ev.target.closest('[data-lb]');if(z)lbOpen(+z.dataset.lb)});
+$('#home').addEventListener('keydown',ev=>{const z=ev.target.closest('[data-lb]');if(z&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();lbOpen(+z.dataset.lb)}});
+$('#lbc').onclick=lbClose;$('#lbi').onclick=()=>lbZoom(1.25);$('#lbo').onclick=()=>lbZoom(1/1.25);
+$('#lbf').onclick=()=>{lbK=1;lbSize()};
+$('#lbp').onclick=()=>lbShow(lbI-1);$('#lbn').onclick=()=>lbShow(lbI+1);
+$('#lbv').addEventListener('click',ev=>{if(ev.target.id==='lbv')lbClose()});
+$('#lbs').addEventListener('dblclick',()=>{lbK=lbK>1.05?1:2;lbSize()});
+$('#lbv').addEventListener('wheel',ev=>{if(ev.ctrlKey||ev.metaKey){ev.preventDefault();lbZoom(Math.exp(-Math.max(-60,Math.min(60,ev.deltaY))*.0017))}},{passive:false});
+addEventListener('resize',()=>{if(!$('#lb').hidden)lbSize()});
+document.addEventListener('keydown',ev=>{if($('#lb').hidden)return;
+  if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();lbClose()}
+  else if(ev.key==='ArrowRight')lbShow(lbI+1);else if(ev.key==='ArrowLeft')lbShow(lbI-1);
+  else if(ev.key==='+'||ev.key==='=')lbZoom(1.25);else if(ev.key==='-')lbZoom(1/1.25);},true);
 function showHome(){if(menu)closeMenu();$('#pov').classList.remove('on');renderHome();$('#home').hidden=false;$('#home').scrollTop=0;flush()}
 function startApp(){openProjects()}
 $('#home').addEventListener('click',ev=>{const g=ev.target.closest('[data-go]')?.dataset.go;if(!g)return;
