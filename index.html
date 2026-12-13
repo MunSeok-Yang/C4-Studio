@@ -1614,7 +1614,6 @@ $('#authForm').addEventListener('submit',async ev=>{
   if(!em||!pw)return aMsg('이메일과 비밀번호를 입력해 주세요.');
   $('#aGo').disabled=true;
   try{
-    if(fb.user&&fb.anon){try{await fb.auth.signOut()}catch(e){}}
     if(authMode==='signup'){
       const name=$('#aName').value.trim();
       if(!name){$('#aGo').disabled=false;return aMsg('이름을 입력해 주세요.')}
@@ -1867,6 +1866,7 @@ async function enterViewer(link){
     if(fb.anon){try{await fb.auth.signOut()}catch(_){}}
     showAuth('공유 링크가 만료되었거나 공유가 중지되었어요. 링크를 보낸 사람에게 새 링크를 받아 주세요.');return false;
   }
+  if(fb.anon)sessionStorage.removeItem('c4join');
   fb.tid=null;useTeam(link.tid,true,link.pid);
   if(menu)closeMenu();hidePages();$('#home').hidden=true;openProject(link.pid);
   if(sessionStorage.getItem('c4join')&&!fb.anon){sessionStorage.removeItem('c4join');setTimeout(startJoin,300)}
@@ -1960,7 +1960,7 @@ async function onUser(u){
   store=null;PROJECTS=[];projLoaded=false;setRO(false);renderTeamBar();
   if(!u){
     renderAcct();
-    if(LINK&&!sessionStorage.getItem('c4join')){
+    if(LINK){
       try{await fb.auth.signInAnonymously();return}
       catch(e){showAuth(authMsg(e)+' 로그인하면 링크의 팀을 볼 수 있어요.');return}
     }
