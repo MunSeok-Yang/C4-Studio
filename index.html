@@ -1471,7 +1471,7 @@ $('#authForm').addEventListener('submit',async ev=>{
 });
 $('#aReset').onclick=async()=>{
   const em=$('#aEmail').value.trim();if(!em){aMsg('비밀번호를 재설정할 이메일을 위 칸에 입력해 주세요.');return $('#aEmail').focus()}
-  try{await fb.auth.sendPasswordResetEmail(em);aMsg('등록된 계정이면 비밀번호 재설정 메일을 보냈어요. 메일함(스팸함 포함)을 확인해 주세요.',true)}catch(e){aMsg(authMsg(e))}
+  try{await sendResetMail(em);aMsg('등록된 계정이면 비밀번호 재설정 메일을 보냈어요. 메일함(스팸함 포함)을 확인해 주세요.',true)}catch(e){aMsg(authMsg(e))}
 };
 $('#adOut').onclick=()=>signOut();
 async function signOut(){try{await flush()}catch(e){}try{await fb.auth.signOut()}catch(e){}}
@@ -1528,12 +1528,14 @@ function renderMembers(){
   $('#mlist').innerHTML=rows.map(m=>`<div class="mrow"><div><b>${esc(m.name||m.email||m.id)}${m.admin?'<span class="badge">운영자</span>':''}</b><span>${esc(m.email||m.id)}${m.addedAt?' · '+esc(fmtTime(m.addedAt))+' 추가':''}</span></div>${m.admin?'<span style="font-size:12px;color:var(--mute)">config.js에서 관리</span>':`<span class="acts2"><button class="btn sm" data-inv="${esc(m.id)}">초대 메일 다시 보내기</button><button class="btn sm danger" data-rm="${esc(m.id)}">접근 해제</button></span>`}</div>`).join('');
 }
 function genPw(){const c='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint32Array(24);crypto.getRandomValues(a);return [...a].map(x=>c[x%c.length]).join('')+'#9a'}
-const siteUrl=()=>location.origin+location.pathname;
-/* invite = Firebase's password-reset email: the member opens the link, sets a password, then logs in */
-async function sendInvite(email){
+function siteUrl(){return location.origin+location.pathname.replace(/index\.html$/,'')}
+/* password email (invite and forgot-password): after setting the password on Firebase's page,
+   its "계속" button returns to the main page of this site */
+async function sendResetMail(email){
   try{await fb.auth.sendPasswordResetEmail(email,{url:siteUrl()})}
   catch(e){if(e&&/continue-uri|unauthorized-domain|invalid-continue/.test(e.code||''))await fb.auth.sendPasswordResetEmail(email);else throw e}
 }
+const sendInvite=sendResetMail;
 let mMsgT=0;
 function mMsg(t,ok,hideMs){clearTimeout(mMsgT);const m=$('#mMsg');m.textContent=t||'';m.className='amsg'+(t?ok?' ok':' err':'');if(hideMs)mMsgT=setTimeout(()=>{m.textContent='';m.className='amsg'},hideMs)}
 $('#addForm').addEventListener('submit',async ev=>{
