@@ -4,12 +4,12 @@
 // apiKey와 projectId가 비어 있으면 C4 스튜디오는 로그인 없이 각 브라우저에만 저장하는 모드로 동작합니다.
 window.C4_CONFIG = {
   firebase: {
-    apiKey: "",
-    authDomain: "",
-    projectId: "",
-    storageBucket: "",
-    messagingSenderId: "",
-    appId: ""
+    apiKey: "AIzaSyCNhPYAe057OKLek3t4Au_7AU4RKKgA6Jk",
+    authDomain: "c4-studio.firebaseapp.com",
+    projectId: "c4-studio",
+    storageBucket: "c4-studio.firebasestorage.app",
+    messagingSenderId: "390241321818",
+    appId: "1:390241321818:web:6511d50ef42ce73c716963"
   },
   // 운영자(관리자) 이메일. firestore.rules 안의 운영자 이메일과 반드시 같아야 해요.
   admins: ["alex351700@gmail.com"]
