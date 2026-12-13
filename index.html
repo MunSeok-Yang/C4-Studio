@@ -71,6 +71,10 @@ header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px
 </style>
 <style>
 .home{position:fixed;inset:0;z-index:35;overflow:auto;background:var(--bg);color:var(--ink)}
+/* Korean text: wrap only at spaces (no 컴/포넌트), balance headings, avoid one-word last lines */
+.home{word-break:keep-all;overflow-wrap:break-word;line-break:strict}
+.home h1,.home h2,.home h3,.hend h2{text-wrap:balance}
+.home p,.home figcaption{text-wrap:pretty}
 .home[hidden]{display:none}
 .hwrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
 .hero{background:var(--sea);color:#fff;overflow:hidden}
@@ -129,7 +133,7 @@ header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px
   <section class="hsec" id="learn">
     <div class="hwrap">
       <h2>C4 모델은 확대해 보는 지도예요</h2>
-      <p>C4 모델은 Simon Brown이 제안한 아키텍처 표기법이에요. 지도를 확대하듯 시스템 전체에서 시작해 한 단계씩 안으로 들어가며 보여 주기 때문에, 보는 사람에 맞는 깊이로 설명할 수 있어요.</p>
+      <p>C4 모델은 Simon Brown이 제안한 아키텍처 표기법이에요. 지도를 확대하듯 시스템 전체에서 시작해 한&nbsp;단계씩 안으로 들어가며 보여 주기 때문에, 보는 사람에 맞는 깊이로 설명할 수 있어요.</p>
       <div class="levels" id="hLevels"></div>
     </div>
   </section>
@@ -151,7 +155,7 @@ header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px
 
   <section class="hsec" style="padding-top:0">
     <div class="hwrap">
-      <h2>세 단계면 첫 다이어그램이 완성돼요</h2>
+      <h2>세 단계면 첫&nbsp;다이어그램이 완성돼요</h2>
       <p>처음이라면 예시 프로젝트로 시작해 구조를 둘러보는 것도 좋아요.</p>
       <div class="steps">
         <div class="step"><b>1</b><h3>가입하고 팀 만들기</h3><p>“시작하기”에서 회원가입한 뒤 팀을 만들고 프로젝트를 추가하세요. 예시 다이어그램 4개로 시작할 수도 있어요.</p></div>
@@ -1507,7 +1511,7 @@ function renderHome(){
   const ds=sample().diagrams;
   $('#hArt').innerHTML=miniSvg(ds[1],'쇼핑몰 시스템 컨테이너 다이어그램 예시')+'<span class="zhint">눌러서 크게 보기</span>';
   const info=[
-    ['L1','시스템 컨텍스트','우리 시스템과 사용자, 외부 시스템의 관계를 한 장에 보여 줘요.','기획자·경영진 등 누구나'],
+    ['L1','시스템 컨텍스트','우리 시스템과 사용자, 외부 시스템의 관계를 한&nbsp;장에 보여 줘요.','기획자·경영진 등 누구나'],
     ['L2','컨테이너','시스템을 이루는 웹 앱, API 서버, DB 같은 실행 단위와 통신 방식을 보여 줘요.','개발자·아키텍트·운영팀'],
     ['L3','컴포넌트','컨테이너 하나를 열어 내부 모듈과 그 책임을 보여 줘요.','해당 컨테이너를 만드는 개발자'],
     ['배포','배포','컨테이너가 어떤 서버·클러스터·리전에 몇 개씩 올라가는지 보여 줘요.','운영·인프라 담당자']];
