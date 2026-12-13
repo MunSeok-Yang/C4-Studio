@@ -328,6 +328,13 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
 .addm>.btn{min-height:42px}
 .addres{background:var(--panel);border:1px solid var(--pink);border-radius:14px;padding:18px 20px;margin-top:14px}
 .addres pre{background:var(--field);border-radius:8px;padding:12px;white-space:pre-wrap;font-size:14px;margin:10px 0}
+.addres h3{margin:0 0 6px;font-size:17px;display:flex;gap:8px;align-items:center}.addres h3 i{font-style:normal;width:22px;height:22px;border-radius:50%;background:#178a5b;color:#fff;display:grid;place-items:center;font-size:13px}
+.addres>p{margin:0 0 12px;color:var(--mute);font-size:14px}
+.creds{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;background:var(--field);border-radius:10px;padding:14px 16px;margin:0 0 10px;font-size:15px}
+.creds dt{color:var(--mute);font-size:13px;align-self:center}.creds dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.creds dd code{font:600 16px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.03em}
+.addres details{margin:4px 0 12px;font-size:13px;color:var(--mute)}.addres details pre{font-size:13px}
+.addres .warn{font-size:13px;color:#b4412a;margin:0 0 12px}
 .mrow{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px;flex-wrap:wrap}
 .mrow div{flex:1 1 220px;display:grid}.mrow b{font-size:15px;overflow-wrap:anywhere}.mrow span{font-size:12px;color:var(--mute)}
 .badge{font-size:11px;font-weight:700;color:#fff;background:var(--sea);border-radius:5px;padding:2px 7px;margin-left:6px;vertical-align:2px}
@@ -356,7 +363,7 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
 </main>
 <main class="ppage" id="adm" aria-labelledby="admT">
   <div class="pbar"><div class="hwrap"><button class="brand homeb" data-home title="메인화면" aria-label="메인화면으로"><i><b></b><b></b><b></b><b></b></i>C4 스튜디오</button><div class="right"><button class="ib" id="admBack" style="padding:0 14px">프로젝트 목록</button><button class="ib acctb" id="admAcct" hidden aria-haspopup="menu" aria-label="내 계정"></button></div></div></div>
-  <div class="phead"><div class="hwrap" style="max-width:900px"><h1 id="admT">회원 관리</h1><p>여기에 등록된 이메일만 C4 스튜디오에 로그인해 프로젝트를 보고 고칠 수 있어요. 팀원을 추가하면 계정과 초기 비밀번호가 만들어져요.</p></div></div>
+  <div class="phead"><div class="hwrap" style="max-width:900px"><h1 id="admT">회원 관리</h1><p>여기에 등록된 이메일만 C4 스튜디오에 로그인해 프로젝트를 보고 고칠 수 있어요. 팀원을 추가하면 계정과 초기 비밀번호가 만들어지고, 팀원에게 전달할 로그인 정보가 표시돼요.</p></div></div>
   <div class="pbody">
     <form class="addm" id="addForm" novalidate>
       <h2>팀원 추가</h2>
@@ -1536,9 +1543,17 @@ $('#addForm').addEventListener('submit',async ev=>{
     await fb.fs.collection('members').doc(email).set({email,name,addedAt:Date.now(),addedBy:fb.email});
     mMsg('');
     const site=location.origin+location.pathname;
-    const info=existed?`C4 스튜디오: ${site}\n이메일: ${email}\n(기존 비밀번호로 로그인하세요. 모르면 로그인 화면의 “비밀번호를 잊으셨나요?”를 누르세요.)`:`C4 스튜디오: ${site}\n이메일: ${email}\n초기 비밀번호: ${pw}\n로그인한 뒤 오른쪽 위 계정 메뉴에서 비밀번호를 바꿔 주세요.`;
-    $('#addResult').innerHTML=`<div class="addres"><b>${esc(name||email)} 님을 추가했어요.</b>${existed?'<p style="margin:6px 0 0;color:var(--mute)">이미 Firebase 계정이 있는 이메일이라 접근 권한만 열었어요.</p>':''}<pre id="addInfo">${esc(info)}</pre><button class="btn" id="addCopy">전달할 내용 복사</button></div>`;
-    $('#addCopy').onclick=async()=>{try{await navigator.clipboard.writeText(info);$('#addCopy').textContent='복사했어요'}catch(e){$('#addCopy').textContent='복사하지 못했어요 · 직접 선택해 복사하세요'}};
+    const info=existed?`C4 스튜디오 접근 권한이 열렸어요.\n접속 주소: ${site}\n이메일: ${email}\n(기존 비밀번호로 로그인하세요. 모르면 로그인 화면의 “비밀번호를 잊으셨나요?”를 누르세요.)`:`C4 스튜디오 계정이 만들어졌어요.\n접속 주소: ${site}\n이메일: ${email}\n초기 비밀번호: ${pw}\n처음 로그인한 뒤 오른쪽 위 동그란 계정 버튼 → “비밀번호 변경”에서 비밀번호를 바꿔 주세요.`;
+    $('#addResult').innerHTML=`<div class="addres" role="status">
+      <h3><i aria-hidden="true">✓</i>${esc(name||email)} 님의 계정을 만들었어요</h3>
+      <p>C4 스튜디오는 팀원에게 메일을 자동으로 보내지 않아요. 아래 로그인 정보를 <b>복사해서 메신저나 메일로 팀원에게 직접 전달</b>해 주세요.</p>
+      ${existed?'<p>이미 Firebase 계정이 있던 이메일이라 비밀번호는 새로 만들지 않고 접근 권한만 열었어요. 팀원은 원래 쓰던 비밀번호로 로그인하면 돼요.</p>':''}
+      <dl class="creds"><dt>접속 주소</dt><dd>${esc(site)}</dd><dt>이메일</dt><dd>${esc(email)}</dd>${existed?'':`<dt>초기 비밀번호</dt><dd><code>${esc(pw)}</code></dd>`}</dl>
+      ${existed?'':'<p class="warn">초기 비밀번호는 이 화면을 벗어나면 다시 볼 수 없어요. 팀원에게는 처음 로그인한 뒤 계정 메뉴에서 비밀번호를 바꾸도록 안내해 주세요.</p>'}
+      <details><summary>복사될 안내문 보기</summary><pre>${esc(info)}</pre></details>
+      <div class="row"><button class="btn primary" id="addCopy">로그인 정보 복사</button><button class="btn" id="addClose">닫기</button></div></div>`;
+    $('#addClose').onclick=()=>{$('#addResult').innerHTML=''};
+    $('#addCopy').onclick=async()=>{try{await navigator.clipboard.writeText(info);$('#addCopy').textContent='복사했어요 · 팀원에게 붙여 넣어 보내세요'}catch(e){$('#addCopy').textContent='복사하지 못했어요 · 직접 선택해 복사하세요'}};
     $('#mEmail').value='';$('#mName').value='';$('#mPw').value='';
   }catch(e){mMsg(e&&e.code==='permission-denied'?'권한이 없어요. firestore.rules의 운영자 이메일과 config.js의 admins가 같은지 확인해 주세요.':authMsg(e))}
   finally{$('#mAdd').disabled=false;if(sec){try{await sec.auth().signOut()}catch(e){}try{await sec.delete()}catch(e){}}}
