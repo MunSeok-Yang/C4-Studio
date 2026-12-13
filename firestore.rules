@@ -1,43 +1,98 @@
 rules_version = '2';
 
-// C4 스튜디오 Firestore 보안 규칙
-// - 운영자 이메일(아래 isAdmin)과 members 컬렉션에 등록된 이메일만 데이터를 읽고 쓸 수 있어요.
-// - members(회원 목록)는 운영자만 추가·삭제할 수 있어요.
-// - 운영자 이메일을 바꾸면 config.js의 admins도 똑같이 바꿔 주세요.
+// C4 스튜디오 Firestore 보안 규칙 (팀 단위)
+// - 누구나 회원가입할 수 있지만, 가입만으로는 어떤 팀의 프로젝트도 볼 수 없어요.
+// - 팀 멤버만 그 팀의 프로젝트를 읽고 쓸 수 있어요. 팀장(만든 사람)만 멤버·요청·링크를 관리해요.
+// - 보기 전용 링크(팀의 viewKey)를 가진 사람은 로그인 없이(익명 로그인) 그 팀 프로젝트를 읽기만 할 수 있어요.
+// - 가입 요청은 이메일 인증을 마친 계정만, 올바른 보기 링크를 가진 상태에서 보낼 수 있어요.
+// - 운영자(isAdmin)는 계정 차단과 기존 데이터 이전을 위해 모든 데이터에 접근할 수 있어요.
+//   운영자 이메일을 바꾸면 config.js의 admins도 똑같이 바꿔 주세요.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() {
-      return request.auth != null && request.auth.token.email is string;
-    }
-    function email() {
-      return request.auth.token.email.lower();
-    }
-    function isAdmin() {
-      return signedIn() && email() in ['alex351700@gmail.com'];
-    }
-    function isMember() {
-      return signedIn() && (isAdmin() || exists(/databases/$(database)/documents/members/$(email())));
-    }
-
-    // 회원 목록: 본인 문서 읽기(로그인 확인용), 운영자는 전체 관리
-    match /members/{memberEmail} {
-      allow read: if isAdmin() || (signedIn() && memberEmail == email());
-      allow write: if isAdmin();
+    function signedIn() { return request.auth != null; }
+    function anon() { return signedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous'; }
+    function hasEmail() { return signedIn() && request.auth.token.email is string; }
+    function email() { return request.auth.token.email.lower(); }
+    function isAdmin() { return hasEmail() && !anon() && email() in ['alex351700@gmail.com']; }
+    function userDoc() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function blocked() { return exists(userDoc()) && get(userDoc()).data.get('blocked', false) == true; }
+    function active() { return hasEmail() && !anon() && !blocked(); }
+    function team(tid) { return get(/databases/$(database)/documents/teams/$(tid)).data; }
+    function isMember(tid) { return active() && request.auth.uid in team(tid).memberUids; }
+    function isOwner(tid) { return active() && team(tid).ownerUid == request.auth.uid; }
+    function viewerDoc(tid) { return /databases/$(database)/documents/teams/$(tid)/viewers/$(request.auth.uid); }
+    function isViewer(tid) {
+      return signedIn() && !blocked() && exists(viewerDoc(tid)) && get(viewerDoc(tid)).data.key == team(tid).viewKey;
     }
 
-    // 프로젝트와 다이어그램: 등록된 회원만
-    match /projects/{projectId} {
-      allow read, write: if isMember();
+    // 사용자 프로필 (차단 여부는 운영자만 바꿀 수 있음)
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if hasEmail() && !anon() && request.auth.uid == uid && !('blocked' in request.resource.data);
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['blocked']));
+      allow delete: if isAdmin();
+    }
 
-      match /diagrams/{diagramId} {
-        allow read, write: if isMember();
+    // 이메일로 사용자 찾기 (팀장이 멤버를 이메일로 추가할 때). 한 건씩만 조회 가능, 목록 조회 불가.
+    match /emails/{em} {
+      allow get: if active();
+      allow create, update: if active() && em == email() && request.resource.data.uid == request.auth.uid;
+    }
+
+    match /teams/{tid} {
+      allow list: if isAdmin() || (active() && request.auth.uid in resource.data.memberUids);
+      allow get: if isAdmin() || (active() && request.auth.uid in resource.data.memberUids);
+      allow create: if active()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid];
+      // 팀장: 모든 항목 수정 (팀장 자체는 바꿀 수 없음) / 멤버: 자기 자신만 빼기(팀 나가기)
+      allow update: if isAdmin()
+        || (active() && resource.data.ownerUid == request.auth.uid && request.resource.data.ownerUid == resource.data.ownerUid)
+        || (active() && request.auth.uid in resource.data.memberUids && request.auth.uid != resource.data.ownerUid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids'])
+            && !(request.auth.uid in request.resource.data.memberUids)
+            && request.resource.data.memberUids.size() == resource.data.memberUids.size() - 1
+            && resource.data.members.diff(request.resource.data.members).affectedKeys().hasOnly([request.auth.uid]));
+      allow delete: if isAdmin() || (active() && resource.data.ownerUid == request.auth.uid);
+
+      // 팀 이름·설명 (보기 전용 링크로 보는 사람에게 보여 줄 공개 정보)
+      match /public/{doc} {
+        allow read: if isAdmin() || isMember(tid) || isViewer(tid);
+        allow write: if isAdmin() || isOwner(tid);
+      }
+
+      match /projects/{pid} {
+        allow read: if isAdmin() || isMember(tid) || isViewer(tid);
+        allow write: if isAdmin() || isMember(tid);
+        match /diagrams/{did} {
+          allow read: if isAdmin() || isMember(tid) || isViewer(tid);
+          allow write: if isAdmin() || isMember(tid);
+        }
+      }
+
+      // 가입 요청: 인증된 이메일 + 올바른 보기 링크가 있어야 보낼 수 있음
+      match /requests/{ruid} {
+        allow read: if isAdmin() || isOwner(tid) || (signedIn() && request.auth.uid == ruid);
+        allow create: if active() && request.auth.uid == ruid
+          && request.auth.token.email_verified == true
+          && request.resource.data.email == email()
+          && request.resource.data.key == team(tid).viewKey
+          && !(request.auth.uid in team(tid).memberUids);
+        allow delete: if isAdmin() || isOwner(tid) || (signedIn() && request.auth.uid == ruid);
+      }
+
+      // 보기 전용 링크로 들어온 사람 표시 (링크 키가 맞을 때만 만들 수 있음)
+      match /viewers/{vuid} {
+        allow read: if isAdmin() || isOwner(tid) || (signedIn() && request.auth.uid == vuid);
+        allow create, update: if signedIn() && request.auth.uid == vuid && request.resource.data.key == team(tid).viewKey;
+        allow delete: if isAdmin() || isOwner(tid) || (signedIn() && request.auth.uid == vuid);
       }
     }
 
-    // 그 밖의 모든 경로는 막음
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    // 팀 기능 이전의 데이터: 운영자만 (팀으로 옮기기용)
+    match /projects/{document=**} { allow read, write: if isAdmin(); }
+    match /members/{document=**} { allow read, write: if isAdmin(); }
   }
 }
