@@ -321,7 +321,9 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
 .authcard .btn.primary{width:100%;min-height:48px;font-size:16px;margin-top:4px}
 .linkb{border:0;background:none;color:var(--mute);text-decoration:underline;padding:10px 0;font-size:14px;margin-top:6px}
 .amsg{min-height:1.2em;font-size:14px;margin:10px 0 0}.amsg.err{color:#d6345f}.amsg.ok{color:#178a5b}
-.addm{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.2fr) auto;gap:12px;align-items:end}
+.addm{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:12px;align-items:end}
+.addnote{grid-column:1/-1;margin:0;font-size:13px;color:var(--mute)}
+.mrow .acts2{display:flex;gap:6px;flex-wrap:wrap}
 .addm h2{grid-column:1/-1;margin:0;font-size:18px}
 .addm .fld{margin:0}
 .fld>span.pwrow{display:flex;gap:6px;margin:0;font-size:inherit;color:inherit;font-weight:400}.pwrow input{flex:1}.pwrow .btn{flex:none}
@@ -338,7 +340,7 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
 .mrow{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px;flex-wrap:wrap}
 .mrow div{flex:1 1 220px;display:grid}.mrow b{font-size:15px;overflow-wrap:anywhere}.mrow span{font-size:12px;color:var(--mute)}
 .badge{font-size:11px;font-weight:700;color:#fff;background:var(--sea);border-radius:5px;padding:2px 7px;margin-left:6px;vertical-align:2px}
-@media(max-width:700px){.addm{grid-template-columns:1fr}}
+@media(max-width:700px){.addm{grid-template-columns:1fr}.mrow .acts2{width:100%}}
 #auth,#adm{z-index:37}
 </style>
 <main class="ppage" id="auth" aria-labelledby="authT">
@@ -363,14 +365,14 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
 </main>
 <main class="ppage" id="adm" aria-labelledby="admT">
   <div class="pbar"><div class="hwrap"><button class="brand homeb" data-home title="메인화면" aria-label="메인화면으로"><i><b></b><b></b><b></b><b></b></i>C4 스튜디오</button><div class="right"><button class="ib" id="admBack" style="padding:0 14px">프로젝트 목록</button><button class="ib acctb" id="admAcct" hidden aria-haspopup="menu" aria-label="내 계정"></button></div></div></div>
-  <div class="phead"><div class="hwrap" style="max-width:900px"><h1 id="admT">회원 관리</h1><p>여기에 등록된 이메일만 C4 스튜디오에 로그인해 프로젝트를 보고 고칠 수 있어요. 팀원을 추가하면 계정과 초기 비밀번호가 만들어지고, 팀원에게 전달할 로그인 정보가 표시돼요.</p></div></div>
+  <div class="phead"><div class="hwrap" style="max-width:900px"><h1 id="admT">회원 관리</h1><p>여기에 등록된 이메일만 C4 스튜디오에 로그인해 프로젝트를 보고 고칠 수 있어요. 팀원을 추가하면 계정이 만들어지고, 팀원에게 비밀번호 설정용 초대 메일이 자동으로 가요.</p></div></div>
   <div class="pbody">
     <form class="addm" id="addForm" novalidate>
       <h2>팀원 추가</h2>
       <label class="fld"><span>이메일</span><input type="email" id="mEmail" autocomplete="off" required></label>
       <label class="fld"><span>이름 (선택)</span><input id="mName" autocomplete="off" maxlength="40"></label>
-      <label class="fld"><span>초기 비밀번호 (6자 이상)</span><span class="pwrow"><input id="mPw" autocomplete="new-password" minlength="6"><button type="button" class="btn" id="mGen">생성</button></span></label>
-      <button class="btn primary" type="submit" id="mAdd">추가</button>
+      <button class="btn primary" type="submit" id="mAdd">추가하고 초대 메일 보내기</button>
+      <p class="addnote">추가하면 팀원에게 <b>비밀번호 설정 링크가 담긴 초대 메일</b>이 자동으로 가요. 팀원은 링크에서 직접 비밀번호를 정한 뒤 로그인해요.</p>
     </form>
     <p class="amsg" id="mMsg" aria-live="polite"></p>
     <div id="addResult"></div>
@@ -1524,41 +1526,46 @@ function renderMembers(){
   const admins=ADMINS.map(e=>({id:e,email:e,admin:true}));
   const rows=[...admins,...list.filter(m=>!ADMINS.includes(m.id))];
   $('#mcount').textContent=`등록된 계정 ${rows.length}개 (운영자 ${admins.length}명 포함)`;
-  $('#mlist').innerHTML=rows.map(m=>`<div class="mrow"><div><b>${esc(m.name||m.email||m.id)}${m.admin?'<span class="badge">운영자</span>':''}</b><span>${esc(m.email||m.id)}${m.addedAt?' · '+esc(fmtTime(m.addedAt))+' 추가':''}</span></div>${m.admin?'<span style="font-size:12px;color:var(--mute)">config.js에서 관리</span>':`<button class="btn sm danger" data-rm="${esc(m.id)}">접근 해제</button>`}</div>`).join('');
+  $('#mlist').innerHTML=rows.map(m=>`<div class="mrow"><div><b>${esc(m.name||m.email||m.id)}${m.admin?'<span class="badge">운영자</span>':''}</b><span>${esc(m.email||m.id)}${m.addedAt?' · '+esc(fmtTime(m.addedAt))+' 추가':''}</span></div>${m.admin?'<span style="font-size:12px;color:var(--mute)">config.js에서 관리</span>':`<span class="acts2"><button class="btn sm" data-inv="${esc(m.id)}">초대 메일 다시 보내기</button><button class="btn sm danger" data-rm="${esc(m.id)}">접근 해제</button></span>`}</div>`).join('');
 }
-function genPw(){const c='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint32Array(10);crypto.getRandomValues(a);return [...a].map(x=>c[x%c.length]).join('')}
-$('#mGen').onclick=()=>{$('#mPw').value=genPw()};
+function genPw(){const c='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint32Array(24);crypto.getRandomValues(a);return [...a].map(x=>c[x%c.length]).join('')+'#9a'}
+const siteUrl=()=>location.origin+location.pathname;
+/* invite = Firebase's password-reset email: the member opens the link, sets a password, then logs in */
+async function sendInvite(email){
+  try{await fb.auth.sendPasswordResetEmail(email,{url:siteUrl()})}
+  catch(e){if(e&&/continue-uri|unauthorized-domain|invalid-continue/.test(e.code||''))await fb.auth.sendPasswordResetEmail(email);else throw e}
+}
 function mMsg(t,ok){const m=$('#mMsg');m.textContent=t||'';m.className='amsg'+(t?ok?' ok':' err':'')}
 $('#addForm').addEventListener('submit',async ev=>{
   ev.preventDefault();
-  const email=$('#mEmail').value.trim().toLowerCase(),name=$('#mName').value.trim(),pw=$('#mPw').value;
+  const email=$('#mEmail').value.trim().toLowerCase(),name=$('#mName').value.trim();
   if(!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email))return mMsg('이메일 형식이 올바르지 않아요.');
-  if(ADMINS.includes(email)||fb.members.some(m=>m.id===email))return mMsg('이미 등록된 이메일이에요.');
-  if(pw.length<6)return mMsg('초기 비밀번호는 6자 이상이어야 해요. “생성”을 눌러 만들 수도 있어요.');
-  $('#mAdd').disabled=true;mMsg('추가하는 중…',true);
-  let existed=false,sec=null;
+  if(ADMINS.includes(email)||fb.members.some(m=>m.id===email))return mMsg('이미 등록된 이메일이에요. 목록에서 “초대 메일 다시 보내기”를 쓸 수 있어요.');
+  $('#mAdd').disabled=true;mMsg('계정을 만들고 초대 메일을 보내는 중…',true);
+  let existed=false,sec=null,sent=false,sendErr=null;
   try{
     sec=firebase.initializeApp(CFG.firebase,'c4add'+Date.now());
-    try{await sec.auth().createUserWithEmailAndPassword(email,pw)}catch(e){if(e&&e.code==='auth/email-already-in-use')existed=true;else throw e}
+    try{await sec.auth().createUserWithEmailAndPassword(email,genPw())}catch(e){if(e&&e.code==='auth/email-already-in-use')existed=true;else throw e}
     await fb.fs.collection('members').doc(email).set({email,name,addedAt:Date.now(),addedBy:fb.email});
+    try{await sendInvite(email);sent=true}catch(e){sendErr=e}
     mMsg('');
-    const site=location.origin+location.pathname;
-    const info=existed?`C4 스튜디오 접근 권한이 열렸어요.\n접속 주소: ${site}\n이메일: ${email}\n(기존 비밀번호로 로그인하세요. 모르면 로그인 화면의 “비밀번호를 잊으셨나요?”를 누르세요.)`:`C4 스튜디오 계정이 만들어졌어요.\n접속 주소: ${site}\n이메일: ${email}\n초기 비밀번호: ${pw}\n처음 로그인한 뒤 오른쪽 위 동그란 계정 버튼 → “비밀번호 변경”에서 비밀번호를 바꿔 주세요.`;
+    const who=esc(name||email);
     $('#addResult').innerHTML=`<div class="addres" role="status">
-      <h3><i aria-hidden="true">✓</i>${esc(name||email)} 님의 계정을 만들었어요</h3>
-      <p>C4 스튜디오는 팀원에게 메일을 자동으로 보내지 않아요. 아래 로그인 정보를 <b>복사해서 메신저나 메일로 팀원에게 직접 전달</b>해 주세요.</p>
-      ${existed?'<p>이미 Firebase 계정이 있던 이메일이라 비밀번호는 새로 만들지 않고 접근 권한만 열었어요. 팀원은 원래 쓰던 비밀번호로 로그인하면 돼요.</p>':''}
-      <dl class="creds"><dt>접속 주소</dt><dd>${esc(site)}</dd><dt>이메일</dt><dd>${esc(email)}</dd>${existed?'':`<dt>초기 비밀번호</dt><dd><code>${esc(pw)}</code></dd>`}</dl>
-      ${existed?'':'<p class="warn">초기 비밀번호는 이 화면을 벗어나면 다시 볼 수 없어요. 팀원에게는 처음 로그인한 뒤 계정 메뉴에서 비밀번호를 바꾸도록 안내해 주세요.</p>'}
-      <details><summary>복사될 안내문 보기</summary><pre>${esc(info)}</pre></details>
-      <div class="row"><button class="btn primary" id="addCopy">로그인 정보 복사</button><button class="btn" id="addClose">닫기</button></div></div>`;
+      <h3><i aria-hidden="true">✓</i>${sent?`${who} 님에게 초대 메일을 보냈어요`:`${who} 님을 추가했어요`}</h3>
+      ${sent?`<p><b>${esc(email)}</b>(으)로 비밀번호 설정 링크를 보냈어요. 팀원이 메일의 링크에서 비밀번호를 정한 뒤 <b>${esc(siteUrl())}</b> 에서 로그인하면 돼요.</p>
+        ${existed?'<p>이미 계정이 있던 이메일이에요. 원래 비밀번호를 알면 메일과 상관없이 바로 로그인할 수 있어요.</p>':''}
+        <p>메일이 안 보이면 스팸함을 확인하도록 알려 주세요. 링크가 만료됐거나 메일을 못 받았다면 아래 목록에서 “초대 메일 다시 보내기”를 누르세요.</p>`
+      :`<p class="warn">계정은 만들었지만 초대 메일을 보내지 못했어요 (${esc(authMsg(sendErr))}). 잠시 후 아래 목록에서 “초대 메일 다시 보내기”를 눌러 주세요.</p>`}
+      <div class="row"><button class="btn" id="addClose">닫기</button></div></div>`;
     $('#addClose').onclick=()=>{$('#addResult').innerHTML=''};
-    $('#addCopy').onclick=async()=>{try{await navigator.clipboard.writeText(info);$('#addCopy').textContent='복사했어요 · 팀원에게 붙여 넣어 보내세요'}catch(e){$('#addCopy').textContent='복사하지 못했어요 · 직접 선택해 복사하세요'}};
-    $('#mEmail').value='';$('#mName').value='';$('#mPw').value='';
+    $('#mEmail').value='';$('#mName').value='';
   }catch(e){mMsg(e&&e.code==='permission-denied'?'권한이 없어요. firestore.rules의 운영자 이메일과 config.js의 admins가 같은지 확인해 주세요.':authMsg(e))}
   finally{$('#mAdd').disabled=false;if(sec){try{await sec.auth().signOut()}catch(e){}try{await sec.delete()}catch(e){}}}
 });
-$('#mlist').addEventListener('click',ev=>{
+$('#mlist').addEventListener('click',async ev=>{
+  const inv=ev.target.closest('[data-inv]');
+  if(inv){const id=inv.dataset.inv,m=fb.members.find(x=>x.id===id);inv.disabled=true;mMsg('초대 메일을 보내는 중…',true);
+    try{await sendInvite(id);mMsg(`${m?.name||id} 님(${id})에게 비밀번호 설정 메일을 다시 보냈어요.`,true)}catch(e){mMsg(authMsg(e))}finally{inv.disabled=false}return}
   const id=ev.target.closest('[data-rm]')?.dataset.rm;if(!id)return;
   const m=fb.members.find(x=>x.id===id);
   openModal({title:'접근을 해제할까요?',body:`<p><b style="color:var(--ink)">${esc(m?.name||id)}</b> (${esc(id)}) 님은 더 이상 C4 스튜디오에 로그인해 프로젝트를 볼 수 없어요. 프로젝트와 다이어그램은 그대로 남아요. 나중에 같은 이메일로 다시 추가하면 접근이 복구돼요.</p>`,
@@ -1592,6 +1599,7 @@ async function bootFirebase(){
   try{
     for(const m of ['app','auth','firestore'])await loadScript(`https://cdn.jsdelivr.net/npm/firebase@${FBV}/firebase-${m}-compat.js`);
     fb.app=firebase.initializeApp(CFG.firebase);fb.auth=firebase.auth();fb.fs=firebase.firestore();
+    try{fb.auth.languageCode='ko'}catch(e){}
     fb.user=undefined;
     fb.auth.onAuthStateChanged(u=>{onUser(u)});
   }catch(e){
