@@ -373,8 +373,8 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
     </form>
     <div class="authcard" id="authWait" hidden><h1>확인 중…</h1><p>로그인 상태를 확인하고 있어요.</p></div>
     <div class="authcard" id="authDenied" hidden>
-      <h1>이용이 제한된 계정이에요</h1>
-      <p><b id="adEmail" style="color:var(--ink)"></b> 계정은 운영자가 이용을 제한했어요. 문의가 있으면 운영자에게 연락해 주세요.</p>
+      <h1 id="adTitle">이용이 제한된 계정이에요</h1>
+      <p><b id="adEmail" style="color:var(--ink)"></b> <span id="adWhy">계정은 운영자가 이용을 제한했어요.</span> 문의가 있으면 운영자에게 연락해 주세요.</p>
       <button class="btn primary" id="adOut">다른 계정으로 로그인</button>
     </div>
   </div>
@@ -1074,7 +1074,7 @@ $('#tabs').addEventListener('dblclick',ev=>{const b=ev.target.closest('[data-i]'
 let mOnOk=null,mBack=null;
 function openModal({title,body,ok,danger,onOk,focus}){
   mBack=document.activeElement;$('#mt').textContent=title;$('#mbody').innerHTML=body;
-  const okb=$('#mok');okb.textContent=ok;okb.className='btn '+(danger?'primary-danger':'primary');
+  const okb=$('#mok');okb.textContent=ok;okb.disabled=false;okb.className='btn '+(danger?'primary-danger':'primary');
   mOnOk=onOk;$('#mov').classList.add('on');
   setTimeout(()=>{const f=focus?$(focus):okb;f.focus();f.select?.()},0);
 }
@@ -1652,12 +1652,12 @@ function renderAcct(){
 function openAcct(btn){
   if(menu)return closeMenu();
   menu=document.createElement('div');menu.className='menu amenu';menu.setAttribute('role','menu');
-  menu.innerHTML=`<p><b title="${esc(fb.email)}">${esc(fb.name||fb.email)}</b>${esc(fb.email)}${fb.admin?' · 운영자':''}</p><hr>${fb.admin?'<button data-am="admin">사용자 관리</button>':''}<button data-am="pw">비밀번호 변경</button><button data-am="out">로그아웃</button>`;
+  menu.innerHTML=`<p><b title="${esc(fb.email)}">${esc(fb.name||fb.email)}</b>${esc(fb.email)}${fb.admin?' · 운영자':''}</p><hr>${fb.admin?'<button data-am="admin">사용자 관리</button>':''}<button data-am="pw">비밀번호 변경</button><button data-am="out">로그아웃</button><hr><button data-am="bye" style="color:#d6345f">회원 탈퇴</button>`;
   menu.style.left='0px';menu.style.top='0px';document.body.append(menu);const r=btn.getBoundingClientRect();
   menu.style.width=Math.min(menu.offsetWidth+2,innerWidth-16)+'px';
   menu.style.left=Math.max(8,Math.min(r.right-menu.offsetWidth,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=r.bottom+6+'px';
   menu.onclick=e=>{e.stopPropagation();const a=e.target.closest('[data-am]')?.dataset.am;if(!a)return;closeMenu();
-    if(a==='admin')openAdmin();if(a==='pw')askPassword();if(a==='out')signOut()};
+    if(a==='admin')openAdmin();if(a==='pw')askPassword();if(a==='out')signOut();if(a==='bye')askWithdraw()};
 }
 for(const id of ['#acctBtn','#pAcct','#admAcct','#tmAcct'])$(id).onclick=ev=>{ev.stopPropagation();openAcct(ev.currentTarget)};
 function askPassword(){
@@ -1845,17 +1845,77 @@ $('#tmBody').addEventListener('click',async ev=>{
   if(d.tm==='del')openModal({title:'팀을 삭제할까요?',body:`<p><b style="color:var(--ink)">${esc(t.name)}</b> 팀과 팀의 모든 프로젝트·다이어그램이 삭제돼요. <b style="color:#d6345f">되돌릴 수 없어요.</b></p>${nameField('','확인을 위해 팀 이름을 입력하세요')}`,ok:'팀 삭제',danger:true,focus:'#mname',
     onOk:()=>{if($('#mname').value.trim()!==t.name){$('#merr').textContent='팀 이름이 맞지 않아요.';return false}deleteTeam(t)}});
 });
+async function deleteTeamData(tid){
+  const ps=await T(tid).collection('projects').get();
+  for(const p of ps.docs){
+    for(const sub of ['diagrams','viewers']){try{const xs=await p.ref.collection(sub).get();for(const x of xs.docs)await x.ref.delete()}catch(e){}}
+    await p.ref.delete();
+  }
+  for(const c of ['requests','public']){try{const xs=await T(tid).collection(c).get();for(const x of xs.docs)await x.ref.delete()}catch(e){}}
+  await T(tid).delete();
+}
+// take a user out of every team: owners hand the team to the longest-standing member, or the team is deleted if they were alone
+async function detachFromTeams(uidv,onStep){
+  const snap=await fb.fs.collection('teams').where('memberUids','array-contains',uidv).get();
+  const out={left:[],passed:[],deleted:[]};
+  for(const d of snap.docs){
+    const t=Object.assign(clone(d.data()||{}),{id:d.id});const members=Object.assign({},t.members||{});delete members[uidv];
+    const rest=Object.entries(members).sort((a,b)=>(a[1].joinedAt||0)-(b[1].joinedAt||0));
+    onStep&&onStep(t.name);
+    if(t.ownerUid===uidv){
+      if(!rest.length){await deleteTeamData(t.id);out.deleted.push(t.name);continue}
+      const [nu,nm]=rest[0];members[nu]=Object.assign({},nm,{role:'owner'});
+      await T(t.id).update({ownerUid:nu,ownerEmail:nm.email||'',members,memberUids:Object.keys(members)});
+      out.passed.push(`${t.name} → ${nm.name||nm.email}`);
+    }else{await T(t.id).update({members,memberUids:Object.keys(members)});out.left.push(t.name)}
+  }
+  return out;
+}
 async function deleteTeam(t){
   tmMsg('삭제하는 중…',true);
   try{
     if(fb.tid===t.id){flush();if(PID)closeProject();stopTeamData()}
-    const ps=await T(t.id).collection('projects').get();
-    for(const p of ps.docs){const ds=await p.ref.collection('diagrams').get();for(const d of ds.docs)await d.ref.delete();await p.ref.delete()}
-    for(const c of ['requests','viewers','public']){try{const xs=await T(t.id).collection(c).get();for(const x of xs.docs)await x.ref.delete()}catch(e){}}
-    await T(t.id).delete();
+    await deleteTeamData(t.id);
     fb.tid=null;store=null;openProjects(`“${t.name}” 팀을 삭제했어요.`);
   }catch(e){tmMsg('삭제하지 못했어요. '+authMsg(e))}
 }
+
+/* ---------- withdraw (delete my account) ---------- */
+function teamImpact(uidv,teams){
+  return teams.map(t=>{const others=Object.entries(t.members||{}).filter(([id])=>id!==uidv).sort((a,b)=>(a[1].joinedAt||0)-(b[1].joinedAt||0));
+    if(t.ownerUid!==uidv)return `<li><b>${esc(t.name)}</b>: 팀에서 빠져요.</li>`;
+    if(!others.length)return `<li><b>${esc(t.name)}</b>: 다른 멤버가 없어 <b style="color:#d6345f">팀과 모든 프로젝트가 삭제</b>돼요.</li>`;
+    return `<li><b>${esc(t.name)}</b>: 팀장이 <b>${esc(others[0][1].name||others[0][1].email)}</b> 님에게 넘어가요.</li>`}).join('');
+}
+function askWithdraw(){
+  const li=teamImpact(fb.user.uid,fb.teams);
+  openModal({title:'회원 탈퇴',body:`<p>탈퇴하면 계정이 완전히 삭제되고 되돌릴 수 없어요. 팀에 만든 프로젝트는 팀에 그대로 남아요.</p>
+    ${li?`<ul style="margin:0 0 12px;padding-left:18px;color:var(--mute);font-size:14px">${li}</ul>`:''}
+    <label class="fld"><span>확인을 위해 비밀번호를 입력하세요</span><input type="password" id="byePw" autocomplete="current-password"></label>
+    <p id="merr" style="color:#d6345f;margin:0;min-height:1em;font-size:13px"></p>`,
+    ok:'탈퇴하기',danger:true,focus:'#byePw',onOk:()=>{
+      const pw=$('#byePw').value,er=$('#merr');if(!pw){er.textContent='비밀번호를 입력해 주세요.';return false}
+      $('#mok').disabled=true;er.style.color='var(--mute)';er.textContent='확인하는 중…';
+      (async()=>{
+        const u=fb.user,email=fb.email;
+        try{await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(email,pw))}
+        catch(e){$('#mok').disabled=false;er.style.color='#d6345f';er.textContent=authMsg(e);return}
+        try{
+          try{await flush()}catch(e){}
+          withdrawing=true;fb.unsubT?.();fb.unsubT=null;stopTeamData();if(PID)closeProject();
+          await detachFromTeams(u.uid,n=>{er.textContent=`“${n}” 팀을 정리하는 중…`});
+          er.textContent='계정 정보를 지우는 중…';
+          try{await fb.fs.collection('emails').doc(email).delete()}catch(e){}
+          try{await fb.fs.collection('users').doc(u.uid).delete()}catch(e){}
+          await u.delete();
+          closeModal();withdrawing=false;showHome();
+          setTimeout(()=>openModal({title:'탈퇴가 완료됐어요',body:`<p>${esc(email)} 계정을 삭제했어요. 그동안 C4 스튜디오를 써 주셔서 고마워요.</p>`,ok:'확인',onOk:()=>{}}),50);
+        }catch(e){withdrawing=false;$('#mok').disabled=false;er.style.color='#d6345f';er.textContent='탈퇴를 마치지 못했어요. '+authMsg(e)+' 다시 시도해 주세요.'}
+      })();
+      return false;
+    }});
+}
+let withdrawing=false;
 
 /* ---------- view-only link & join request ---------- */
 async function enterViewer(link){
@@ -1910,16 +1970,44 @@ let mMsgT=0;
 function mMsg(t,ok,hideMs){clearTimeout(mMsgT);const m=$('#mMsg');m.textContent=t||'';m.className='amsg'+(t?ok?' ok':' err':'');if(hideMs)mMsgT=setTimeout(()=>{m.textContent='';m.className='amsg'},hideMs)}
 function renderUsers(){
   const list=[...fb.users].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
-  $('#mcount').textContent=`가입한 사용자 ${list.length}명${list.some(u=>u.blocked)?` · 이용 제한 ${list.filter(u=>u.blocked).length}명`:''}`;
-  $('#mlist').innerHTML=list.map(u=>{const adm=ADMINS.includes((u.email||'').toLowerCase());return `<div class="mrow"><div><b>${esc(u.name||u.email||u.id)}${adm?'<span class="badge">운영자</span>':''}${u.blocked?'<span class="badge" style="background:#d6345f">이용 제한</span>':''}</b><span>${esc(u.email||'')}${u.createdAt?' · '+esc(fmtTime(u.createdAt))+' 가입':''}${u.lastLogin?' · 최근 '+esc(fmtTime(u.lastLogin)):''}</span></div>${adm?'':u.blocked?`<button class="btn sm" data-unblock="${esc(u.id)}">제한 풀기</button>`:`<button class="btn sm danger" data-block="${esc(u.id)}">이용 제한</button>`}</div>`}).join('');
+  const nClosed=list.filter(u=>u.closed).length,nBlocked=list.filter(u=>u.blocked&&!u.closed).length;
+  $('#mcount').textContent=`가입한 사용자 ${list.length-nClosed}명${nBlocked?` · 이용 제한 ${nBlocked}명`:''}${nClosed?` · 폐쇄 ${nClosed}명`:''}`;
+  $('#mlist').innerHTML=list.map(u=>{const adm=ADMINS.includes((u.email||'').toLowerCase());return `<div class="mrow"><div><b>${esc(u.name||u.email||u.id)}${adm?'<span class="badge">운영자</span>':''}${u.closed?'<span class="badge" style="background:#5a6b80">폐쇄됨</span>':u.blocked?'<span class="badge" style="background:#d6345f">이용 제한</span>':''}</b><span>${esc(u.email||'')}${u.createdAt?' · '+esc(fmtTime(u.createdAt))+' 가입':''}${u.closed?' · '+esc(fmtTime(u.closedAt))+' 폐쇄':u.lastLogin?' · 최근 '+esc(fmtTime(u.lastLogin)):''}</span>${u.closed?`<span class="msg">Firebase 콘솔에서 로그인 기록을 지우면 폐쇄가 끝나요. <a href="${esc(consoleUsersUrl())}" target="_blank" rel="noopener">콘솔 열기</a></span>`:''}</div>
+    ${adm?'':u.closed?`<span class="acts2"><button class="btn sm" data-forget="${esc(u.id)}">목록에서 지우기</button></span>`:`<span class="acts2">${u.blocked?`<button class="btn sm" data-unblock="${esc(u.id)}">제한 풀기</button>`:`<button class="btn sm" data-block="${esc(u.id)}">이용 제한</button>`}<button class="btn sm danger" data-close="${esc(u.id)}">계정 폐쇄</button></span>`}</div>`}).join('');
 }
+const consoleUsersUrl=()=>`https://console.firebase.google.com/project/${encodeURIComponent(CFG.firebase?.projectId||'')}/authentication/users`;
 $('#mlist').addEventListener('click',ev=>{
+  const cl=ev.target.closest('[data-close]');if(cl)return askCloseAccount(cl.dataset.close);
+  const fg=ev.target.closest('[data-forget]');
+  if(fg){const u=fb.users.find(x=>x.id===fg.dataset.forget);
+    return openModal({title:'목록에서 지울까요?',body:`<p>Firebase 콘솔에서 <b style="color:var(--ink)">${esc(u?.email||'')}</b>의 로그인 기록을 먼저 지웠는지 확인해 주세요. 지우지 않은 채 목록에서 지우면 그 계정으로 다시 로그인해 쓸 수 있게 돼요.</p>`,ok:'목록에서 지우기',danger:true,focus:'#mcancel',
+      onOk:()=>{fb.fs.collection('users').doc(fg.dataset.forget).delete().then(()=>mMsg('목록에서 지웠어요.',true,5000)).catch(e=>mMsg(authMsg(e)))}})}
   const b=ev.target.closest('[data-block],[data-unblock]');if(!b)return;
   const id=b.dataset.block||b.dataset.unblock,u=fb.users.find(x=>x.id===id),block=!!b.dataset.block;
   if(!block)return fb.fs.collection('users').doc(id).update({blocked:false}).then(()=>mMsg('이용 제한을 풀었어요.',true,5000)).catch(e=>mMsg(authMsg(e)));
   openModal({title:'이용을 제한할까요?',body:`<p><b style="color:var(--ink)">${esc(u?.name||u?.email||'')}</b> 님은 로그인해도 어떤 팀의 프로젝트도 보거나 고칠 수 없게 돼요. 언제든 풀 수 있어요.</p>`,ok:'이용 제한',danger:true,focus:'#mcancel',
     onOk:()=>{fb.fs.collection('users').doc(id).update({blocked:true}).then(()=>mMsg('이용을 제한했어요.',true,5000)).catch(e=>mMsg(authMsg(e)))}});
 });
+function askCloseAccount(id){
+  const u=fb.users.find(x=>x.id===id);if(!u)return;
+  openModal({title:'계정을 폐쇄할까요?',body:`<p><b style="color:var(--ink)">${esc(u.name||u.email)}</b> (${esc(u.email||'')}) 님의 계정을 폐쇄해요.</p>
+    <ul style="margin:0 0 12px;padding-left:18px;color:var(--mute);font-size:14px"><li>모든 팀에서 빠지고, 팀장인 팀은 가장 오래된 멤버에게 넘어가요. 다른 멤버가 없는 팀은 프로젝트와 함께 삭제돼요.</li>
+    <li>프로필이 지워지고 다시 로그인해도 쓸 수 없어요.</li><li>마지막으로 Firebase 콘솔에서 로그인 기록을 지우면 계정이 완전히 사라져요.</li></ul>
+    ${nameField('','확인을 위해 이메일을 입력하세요')}`,ok:'계정 폐쇄',danger:true,focus:'#mname',
+    onOk:()=>{if($('#mname').value.trim().toLowerCase()!==(u.email||'').toLowerCase()){$('#merr').textContent='이메일이 맞지 않아요.';return false}closeAccount(u)}});
+}
+async function closeAccount(u){
+  try{
+    const r=await detachFromTeams(u.id,n=>mMsg(`“${n}” 팀을 정리하는 중…`,true));
+    if(u.email){try{await fb.fs.collection('emails').doc(u.email).delete()}catch(e){}}
+    await fb.fs.collection('users').doc(u.id).set({email:u.email||'',name:u.name||'',createdAt:u.createdAt||null,closed:true,blocked:true,closedAt:Date.now()});
+    const parts=[r.passed.length?`팀장 넘김: ${r.passed.join(', ')}`:'',r.deleted.length?`삭제된 팀: ${r.deleted.join(', ')}`:'',r.left.length?`빠진 팀 ${r.left.length}개`:''].filter(Boolean).join(' · ');
+    mMsg(`✓ ${u.email} 계정을 폐쇄했어요.${parts?' '+parts+'.':''} 이제 Firebase 콘솔에서 로그인 기록을 지워 주세요.`,true);
+    openModal({title:'마지막 단계: 로그인 기록 지우기',body:`<p>앱에서 할 수 있는 정리는 끝났어요. 계정을 완전히 없애려면 Firebase 콘솔 → Authentication → 사용자에서 <b style="color:var(--ink)">${esc(u.email)}</b>를 찾아 <b>계정 삭제</b>를 눌러 주세요.</p>
+      <p><a href="${esc(consoleUsersUrl())}" target="_blank" rel="noopener">Firebase 콘솔 사용자 목록 열기</a></p>`,ok:'확인',onOk:()=>{}});
+  }catch(e){mMsg('계정을 폐쇄하지 못했어요. '+authMsg(e))}
+}
+
 /* projects saved before teams existed: move them into a team */
 let legacyList=[];
 async function checkLegacy(){
@@ -1964,6 +2052,7 @@ async function onUser(u){
       try{await fb.auth.signInAnonymously();return}
       catch(e){showAuth(authMsg(e)+' 로그인하면 링크의 팀을 볼 수 있어요.');return}
     }
+    if(withdrawing)return; // our own account deletion: the withdraw flow shows the home screen and a goodbye message
     if(!homeOpen())showAuth(LINK?'가입 요청을 보내려면 로그인하거나 회원가입하세요.':'');else authView('form');
     return;
   }
@@ -1977,7 +2066,8 @@ async function onUser(u){
   const U=fb.fs.collection('users').doc(u.uid);
   try{
     const ud=await U.get();
-    if(ud.exists&&ud.data().blocked){fb.blocked=true;renderAcct();showAuth();authView('denied');$('#adEmail').textContent=fb.email;return}
+    if(ud.exists&&ud.data().blocked){fb.blocked=true;renderAcct();showAuth();authView('denied');$('#adEmail').textContent=fb.email;
+      const closed=!!ud.data().closed;$('#adTitle').textContent=closed?'폐쇄된 계정이에요':'이용이 제한된 계정이에요';$('#adWhy').textContent=closed?'계정은 운영자가 폐쇄했어요.':'계정은 운영자가 이용을 제한했어요.';return}
     const base={email:fb.email,name:fb.name,lastLogin:Date.now(),verified:!!u.emailVerified};
     await U.set(ud.exists?base:Object.assign({createdAt:Date.now()},base),{merge:true});
     await fb.fs.collection('emails').doc(fb.email).set({uid:u.uid,name:fb.name});
