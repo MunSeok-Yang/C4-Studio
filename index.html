@@ -47,7 +47,7 @@ header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px
 .ib{border:1px solid #2a4c70;background:transparent;color:#fff;border-radius:8px;min-width:40px;height:40px;padding:0 10px;display:grid;place-items:center}
 .ib:disabled{opacity:.35;cursor:default}
 .primary{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:700;padding:0 16px}
-.menu{position:fixed;z-index:30;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px #0a254040;padding:6px;min-width:250px}
+.menu{position:fixed;z-index:50;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px #0a254040;padding:6px;min-width:250px}
 .menu button{display:flex;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;gap:10px;align-items:baseline}
 .menu button:hover{background:var(--field)}
 .pdrop{width:min(340px,calc(100vw - 16px));padding:8px}
@@ -137,7 +137,7 @@ header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px
         <div class="feat"><h3><i></i>C4 표준 표기</h3><p>사람, 시스템, 컨테이너, DB, 큐, 웹 브라우저, 모바일 앱, 파일 시스템, 컴포넌트를 C4 색과 모양으로 그려요.</p></div>
         <div class="feat"><h3><i></i>배포 다이어그램</h3><p>리전, 클러스터, 서버 같은 배포 노드를 겹쳐 넣고 인스턴스 수(x3)까지 표시해요.</p></div>
         <div class="feat"><h3><i></i>프로젝트 관리</h3><p>다이어그램을 프로젝트로 묶고 복제·삭제·JSON 백업과 가져오기를 할 수 있어요.</p></div>
-        <div class="feat"><h3><i></i>팀과 함께 편집</h3><p>claude.ai에서 페이지를 공유하면 같은 프로젝트를 함께 보고 고칠 수 있어요. 변경은 자동 저장돼요.</p></div>
+        <div class="feat"><h3><i></i>팀과 함께 편집</h3><p>운영자가 등록한 팀원은 로그인해서 같은 프로젝트를 함께 보고 고칠 수 있어요. 변경은 자동 저장돼요.</p></div>
         <div class="feat"><h3><i></i>PNG·SVG 내보내기</h3><p>제목과 범례를 넣어 고해상도 PNG나 SVG로 저장해 문서와 발표 자료에 바로 써요.</p></div>
       </div>
     </div>
@@ -150,7 +150,7 @@ header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px
       <div class="steps">
         <div class="step"><b>1</b><h3>프로젝트 만들기</h3><p>“시작하기”를 누르고 새 프로젝트를 만드세요. 빈 L1 다이어그램이나 예시 다이어그램 4개로 시작할 수 있어요.</p></div>
         <div class="step"><b>2</b><h3>요소를 놓고 연결하기</h3><p>왼쪽 목록에서 요소를 끌어다 놓고, 선택한 요소의 가장자리 점을 다른 요소로 끌어 관계를 만드세요. 이름과 기술은 오른쪽 패널에서 입력해요.</p></div>
-        <div class="step"><b>3</b><h3>내보내고 공유하기</h3><p>오른쪽 위 “내보내기”로 PNG나 SVG를 저장하세요. 작업 내용은 자동 저장되고, 페이지를 공유하면 팀이 함께 편집할 수 있어요.</p></div>
+        <div class="step"><b>3</b><h3>내보내고 공유하기</h3><p>오른쪽 위 “내보내기”로 PNG나 SVG를 저장하세요. 작업 내용은 자동 저장되고, 등록된 팀원과 함께 편집할 수 있어요.</p></div>
       </div>
     </div>
   </section>
@@ -189,6 +189,7 @@ header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px
   <nav class="tabs" id="tabs" role="tablist"></nav>
   <div class="acts">
     <span class="sst" id="sst" aria-live="polite"></span>
+    <button class="ib acctb" id="acctBtn" hidden aria-haspopup="menu" aria-label="내 계정"></button>
     <button class="ib" id="undo" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소">↶</button>
     <button class="ib" id="redo" title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행">↷</button>
     <button class="ib primary" id="exportBtn">내보내기</button>
@@ -306,8 +307,72 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
 #pnote{color:#d6345f;font-size:13px;margin:8px 0 0;min-height:1em}
 #pmode{font-size:12px;color:var(--mute);margin:16px 0 0}
 </style>
+<style>
+.acctb{border-radius:50%;width:40px;height:40px;min-width:40px;padding:0;background:var(--sky);color:var(--sea);font-weight:700;border:0}
+.acctb[hidden]{display:none}
+.pbar .acctb{margin-left:auto}
+.pbar .hwrap>.right{display:flex;gap:8px;align-items:center}
+.amenu{min-width:240px}.amenu p{margin:4px 12px 8px;font-size:13px;color:var(--mute);overflow-wrap:anywhere}.amenu p b{display:block;color:var(--ink);font-size:14px}
+.amenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.authwrap{max-width:460px;margin:0 auto;padding:48px clamp(16px,4vw,24px) 64px}
+.authcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px}
+.authcard h1{font-size:30px;line-height:1.1;margin:0 0 8px}
+.authcard>p{color:var(--mute);margin:0 0 22px}
+.authcard .btn.primary{width:100%;min-height:48px;font-size:16px;margin-top:4px}
+.linkb{border:0;background:none;color:var(--mute);text-decoration:underline;padding:10px 0;font-size:14px;margin-top:6px}
+.amsg{min-height:1.2em;font-size:14px;margin:10px 0 0}.amsg.err{color:#d6345f}.amsg.ok{color:#178a5b}
+.addm{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.2fr) auto;gap:12px;align-items:end}
+.addm h2{grid-column:1/-1;margin:0;font-size:18px}
+.addm .fld{margin:0}
+.fld>span.pwrow{display:flex;gap:6px;margin:0;font-size:inherit;color:inherit;font-weight:400}.pwrow input{flex:1}.pwrow .btn{flex:none}
+.addm>.btn{min-height:42px}
+.addres{background:var(--panel);border:1px solid var(--pink);border-radius:14px;padding:18px 20px;margin-top:14px}
+.addres pre{background:var(--field);border-radius:8px;padding:12px;white-space:pre-wrap;font-size:14px;margin:10px 0}
+.mrow{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px;flex-wrap:wrap}
+.mrow div{flex:1 1 220px;display:grid}.mrow b{font-size:15px;overflow-wrap:anywhere}.mrow span{font-size:12px;color:var(--mute)}
+.badge{font-size:11px;font-weight:700;color:#fff;background:var(--sea);border-radius:5px;padding:2px 7px;margin-left:6px;vertical-align:2px}
+@media(max-width:700px){.addm{grid-template-columns:1fr}}
+#auth,#adm{z-index:37}
+</style>
+<main class="ppage" id="auth" aria-labelledby="authT">
+  <div class="pbar"><div class="hwrap"><button class="brand homeb" data-home title="메인화면" aria-label="메인화면으로"><i><b></b><b></b><b></b><b></b></i>C4 스튜디오</button></div></div>
+  <div class="authwrap">
+    <form class="authcard" id="authForm" novalidate>
+      <h1 id="authT">로그인</h1>
+      <p>운영자가 등록한 계정으로 로그인하세요.</p>
+      <label class="fld"><span>이메일</span><input type="email" id="aEmail" autocomplete="username" required></label>
+      <label class="fld"><span>비밀번호</span><input type="password" id="aPw" autocomplete="current-password" required></label>
+      <button class="btn primary" type="submit" id="aGo">로그인</button>
+      <button type="button" class="linkb" id="aReset">비밀번호를 잊으셨나요?</button>
+      <p class="amsg" id="aMsg" aria-live="polite"></p>
+    </form>
+    <div class="authcard" id="authWait" hidden><h1>확인 중…</h1><p>로그인 상태를 확인하고 있어요.</p></div>
+    <div class="authcard" id="authDenied" hidden>
+      <h1>접근 권한이 없어요</h1>
+      <p><b id="adEmail" style="color:var(--ink)"></b> 계정은 C4 스튜디오에 등록되어 있지 않아요. 운영자에게 등록을 요청하세요.</p>
+      <button class="btn primary" id="adOut">다른 계정으로 로그인</button>
+    </div>
+  </div>
+</main>
+<main class="ppage" id="adm" aria-labelledby="admT">
+  <div class="pbar"><div class="hwrap"><button class="brand homeb" data-home title="메인화면" aria-label="메인화면으로"><i><b></b><b></b><b></b><b></b></i>C4 스튜디오</button><div class="right"><button class="ib" id="admBack" style="padding:0 14px">프로젝트 목록</button><button class="ib acctb" id="admAcct" hidden aria-haspopup="menu" aria-label="내 계정"></button></div></div></div>
+  <div class="phead"><div class="hwrap" style="max-width:900px"><h1 id="admT">회원 관리</h1><p>여기에 등록된 이메일만 C4 스튜디오에 로그인해 프로젝트를 보고 고칠 수 있어요. 팀원을 추가하면 계정과 초기 비밀번호가 만들어져요.</p></div></div>
+  <div class="pbody">
+    <form class="addm" id="addForm" novalidate>
+      <h2>팀원 추가</h2>
+      <label class="fld"><span>이메일</span><input type="email" id="mEmail" autocomplete="off" required></label>
+      <label class="fld"><span>이름 (선택)</span><input id="mName" autocomplete="off" maxlength="40"></label>
+      <label class="fld"><span>초기 비밀번호 (6자 이상)</span><span class="pwrow"><input id="mPw" autocomplete="new-password" minlength="6"><button type="button" class="btn" id="mGen">생성</button></span></label>
+      <button class="btn primary" type="submit" id="mAdd">추가</button>
+    </form>
+    <p class="amsg" id="mMsg" aria-live="polite"></p>
+    <div id="addResult"></div>
+    <p class="pcount" id="mcount"></p>
+    <div id="mlist"></div>
+  </div>
+</main>
 <main class="ppage" id="pov" aria-labelledby="ptl">
-  <div class="pbar"><div class="hwrap"><button class="brand homeb" id="pHome" title="메인화면" aria-label="메인화면으로"><i><b></b><b></b><b></b><b></b></i>C4 스튜디오</button></div></div>
+  <div class="pbar"><div class="hwrap"><button class="brand homeb" id="pHome" title="메인화면" aria-label="메인화면으로"><i><b></b><b></b><b></b><b></b></i>C4 스튜디오</button><button class="ib acctb" id="pAcct" hidden aria-haspopup="menu" aria-label="내 계정"></button></div></div>
   <div class="phead"><div class="hwrap" style="max-width:900px"><h1 id="ptl">프로젝트</h1><p>작업할 프로젝트를 고르거나 새로 만드세요. 프로젝트 하나에 L1~L3, 배포 다이어그램을 함께 담을 수 있어요.</p></div></div>
   <div class="pbody">
     <div class="ptools"><button class="btn primary" id="pnew">+ 새 프로젝트</button><label class="btn file" style="color:var(--ink);font-size:14px">JSON 가져오기<input type="file" id="pimp" accept=".json,application/json" hidden></label><span class="psearch"><input type="search" id="pq" placeholder="프로젝트 이름·설명 검색" aria-label="프로젝트 검색" autocomplete="off"></span>
@@ -352,6 +417,7 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
   </div>
 </div>
 
+<script src="config.js"></script>
 <script>
 {
 const FONT="'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR','Segoe UI',Helvetica,Arial,sans-serif";
@@ -485,13 +551,14 @@ function flush(){
 }
 function writeErr(e){
   const c=e&&e.code;
-  if(c==='invalid_argument'||c==='not_granted'){setRO(true);return}
+  if(c==='invalid_argument'||c==='not_granted'||c==='permission-denied'){setRO(true);return}
   if(c==='quota_exceeded'){setStatus('error','저장 공간이 가득 찼어요');return}
+  if(c==='resource-exhausted'){setStatus('error','오늘 무료 사용량을 다 썼어요 · 내일 다시 저장돼요');return}
   setStatus('error','저장 실패 · 편집하면 다시 시도해요');
 }
 function setRO(v){ro=v;document.body.classList.toggle('ro',v);showBanner();renderAll()}
 function showBanner(){const b=$('#banner');
-  const t=ro?'보기 권한만 있어 변경 내용이 저장되지 않아요.':mode==='local'?'공유 저장소에 연결되지 않아 이 브라우저에만 저장하고 있어요.':'';
+  const t=ro?(mode==='firebase'?'권한이 없어 변경 내용이 저장되지 않아요. 운영자에게 문의하세요.':'보기 권한만 있어 변경 내용이 저장되지 않아요.'):mode==='local'?'공유 저장소에 연결되지 않아 이 브라우저에만 저장하고 있어요.':'';
   b.textContent=t;b.hidden=!t}
 function snapshot(){return JSON.stringify({diagrams:S.diagrams,cur:S.cur})}
 function pushUndo(){undoS.push(snapshot());if(undoS.length>120)undoS.shift();redoS.length=0;updUndo()}
@@ -948,7 +1015,7 @@ props.addEventListener('click',ev=>{
 document.addEventListener('keydown',ev=>{
   const tag=ev.target.tagName;const typing=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT';
   if($('#mov').classList.contains('on')){if(ev.key==='Escape')closeModal();return}
-  if(homeOpen())return;
+  if(homeOpen()||$('#auth').classList.contains('on')||$('#adm').classList.contains('on'))return;
   if($('#ov').classList.contains('on')){if(ev.key==='Escape')closeX();return}
   const mod=ev.ctrlKey||ev.metaKey;
   if($('#pov').classList.contains('on')){if(ev.key==='Escape'&&PID)closeProjects();return}
@@ -1021,7 +1088,16 @@ function syncOpts(){
   for(const [id,v] of [['#fmt',o.fmt],['#scl',String(o.scale)],['#bgs',o.bg]])$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
   $('#scaleBox').style.display=o.fmt==='png'?'':'none';$('#xTitle').checked=o.title;$('#xLegend').checked=o.legend;
 }
-function updNote(){$('#xSave').disabled=!dl;$('#xNote').textContent=dl?'':'이 화면에서는 파일 저장을 쓸 수 없어요. 미리보기 이미지를 오른쪽 클릭(또는 길게 눌러) 저장하거나 SVG 코드를 복사하세요.'}
+function plainDl(){return !(window.claude&&window.claude.use)} // outside claude.ai a normal browser download works
+async function saveFile(filename,data){
+  if(dl)return dl.save({filename,data});
+  if(!plainDl())throw {code:'unavailable'};
+  const blob=data instanceof Blob?data:new Blob([data],{type:filename.endsWith('.svg')?'image/svg+xml':filename.endsWith('.json')?'application/json':'application/octet-stream'});
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+  return {status:'saved'};
+}
+function canSave(){return !!dl||plainDl()}
+function updNote(){$('#xSave').disabled=!canSave();$('#xNote').textContent=canSave()?'':'이 화면에서는 파일 저장을 쓸 수 없어요. 미리보기 이미지를 오른쪽 클릭(또는 길게 눌러) 저장하거나 SVG 코드를 복사하세요.'}
 const fname=ext=>(D().name||'diagram').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().replace(/\s+/g,'-')+'.'+ext;
 function openX(){select(null);syncOpts();updNote();$('#ov').classList.add('on');refreshPrev();$('#xClose').focus()}
 function closeX(){$('#ov').classList.remove('on');$('#exportBtn').focus()}
@@ -1031,10 +1107,10 @@ $('#ov').addEventListener('click',ev=>{if(ev.target.id==='ov')closeX()});
 $('#xTitle').onchange=e=>{S.xo.title=e.target.checked;save();refreshPrev()};
 $('#xLegend').onchange=e=>{S.xo.legend=e.target.checked;save();refreshPrev()};
 $('#xSave').onclick=async()=>{
-  if(!dl)return;const x=exportSvg();const note=$('#xNote');
+  if(!canSave())return;const x=exportSvg();const note=$('#xNote');
   try{
     const data=S.xo.fmt==='png'?await toPng(x):x.svg;
-    await dl.save({filename:fname(S.xo.fmt),data});note.textContent='저장했어요.';
+    await saveFile(fname(S.xo.fmt),data);note.textContent='저장했어요.';
   }catch(e){note.textContent=e&&e.code==='declined'?'저장을 취소했어요.':e&&e.code==='rate_limited'?'잠시 후 다시 시도해 주세요.':'저장하지 못했어요. 미리보기 이미지를 직접 저장하거나 SVG 코드를 복사하세요.'}
 };
 $('#xCopy').onclick=async()=>{try{await navigator.clipboard.writeText(exportSvg().svg);$('#xNote').textContent='SVG 코드를 복사했어요.'}catch(e){$('#xNote').textContent='복사하지 못했어요.'}};
@@ -1093,7 +1169,7 @@ function onProjects(list,meta){
   PROJECTS=list.filter(p=>p&&typeof p.name==='string').sort((a,b)=>(b.updated||0)-(a.updated||0));
   if(!meta.fromCache){projLoaded=true;if(loadState==='projects'||(!PID&&loadState==='slow'))loadState='';clearTimeout(slowT)}
   if(PID&&!meta.fromCache&&!PROJECTS.some(p=>p.id===PID)){closeProject();openProjects('열려 있던 프로젝트가 삭제되었어요.')}
-  if(!PID&&projLoaded&&!projectsOpen()){
+  if(!PID&&projLoaded&&!projectsOpen()&&!$('#adm').classList.contains('on')&&!$('#auth').classList.contains('on')){
     if(prefs.pid&&PROJECTS.some(p=>p.id===prefs.pid))openProject(prefs.pid);else if(!homeOpen())openProjects();
   }
   renderTabs();updEmpty();if(projectsOpen())renderProjects();
@@ -1165,10 +1241,10 @@ function renderProjects(){
     if(leg&&can)h+=`<div class="pempty"><div class="row"><button class="btn" data-pa="legacy">이 브라우저의 기존 다이어그램을 새 프로젝트로 가져오기</button></div></div>`;
   }
   $('#plist').innerHTML=h;
-  $('#pmode').textContent=mode==='shared'?'팀 공유 저장소에 저장됩니다. 이 페이지를 공유받은 사람은 같은 프로젝트를 보고, 편집 권한이 있으면 함께 고칠 수 있어요. 같은 다이어그램을 동시에 고치면 마지막에 저장한 내용이 남습니다.':
+  $('#pmode').textContent=mode==='firebase'?'Firebase에 저장됩니다. 운영자가 등록한 팀원은 같은 프로젝트를 함께 보고 고칠 수 있어요. 같은 다이어그램을 동시에 고치면 마지막에 저장한 내용이 남습니다.':mode==='shared'?'팀 공유 저장소에 저장됩니다. 이 페이지를 공유받은 사람은 같은 프로젝트를 보고, 편집 권한이 있으면 함께 고칠 수 있어요. 같은 다이어그램을 동시에 고치면 마지막에 저장한 내용이 남습니다.':
     mode==='local'?'공유 저장소에 연결되지 않아 이 브라우저에만 저장하고 있어요. 다른 기기로 옮기려면 JSON 백업을 쓰세요.':'';
 }
-function openProjects(note){if(menu)closeMenu();$('#home').hidden=true;$('#pnote').textContent=note||'';$('#pq').value='';$('#pov').classList.add('on');$('#pov').scrollTop=0;renderProjects();flush();setTimeout(()=>$('#pnew').focus({preventScroll:true}),0)}
+function openProjects(note){if(mode==='firebase'&&!fb.member)return showAuth();if(menu)closeMenu();$('#home').hidden=true;$('#auth').classList.remove('on');$('#adm').classList.remove('on');$('#pnote').textContent=note||'';$('#pq').value='';$('#pov').classList.add('on');$('#pov').scrollTop=0;renderProjects();flush();setTimeout(()=>$('#pnew').focus({preventScroll:true}),0)}
 function closeProjects(force){if(!PID&&!force)return;$('#pov').classList.remove('on')}
 /* project switcher dropdown */
 function hl(t,q){if(!q)return esc(t);const i=t.toLowerCase().indexOf(q.toLowerCase());if(i<0)return esc(t);return esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+q.length))+'</mark>'+esc(t.slice(i+q.length))}
@@ -1209,6 +1285,7 @@ $('#pq').addEventListener('input',()=>renderProjects());
 $('#pq').addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.value){e.stopPropagation();e.target.value='';renderProjects()}});
 $('#psort').onchange=e=>{prefs.psort=e.target.value;savePrefs();renderProjects()};
 $('#pHome').onclick=()=>showHome();
+document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>showHome());
 const pnote=t=>{$('#pnote').textContent=t};
 function uniqueName(n){let x=n,i=2;while(PROJECTS.some(p=>p.name===x))x=`${n} ${i++}`;return x}
 async function createProject(name,desc,diagrams){
@@ -1218,7 +1295,7 @@ async function createProject(name,desc,diagrams){
     await w(()=>store.setProject(pid,{name,desc:desc||'',created:now,updated:now}));
     for(let i=0;i<diagrams.length;i++){const d=diagrams[i];await w(()=>store.setDiagram(pid,d.id,JSON.parse(body(d,i))))}
     pnote('');openProject(pid);
-  }catch(e){const c=e&&e.code;setStatus('error','프로젝트를 만들지 못했어요');pnote(c==='invalid_argument'?'이 페이지에서 편집 권한이 없어 프로젝트를 만들 수 없어요.':c==='quota_exceeded'?'저장 공간이 가득 차서 만들지 못했어요.':'프로젝트를 만들지 못했어요. 잠시 후 다시 시도해 주세요.');if(c==='invalid_argument')setRO(true)}
+  }catch(e){const c=e&&e.code==='permission-denied'?'invalid_argument':e&&e.code;setStatus('error','프로젝트를 만들지 못했어요');pnote(c==='invalid_argument'?'이 페이지에서 편집 권한이 없어 프로젝트를 만들 수 없어요.':c==='quota_exceeded'?'저장 공간이 가득 차서 만들지 못했어요.':'프로젝트를 만들지 못했어요. 잠시 후 다시 시도해 주세요.');if(c==='invalid_argument')setRO(true)}
 }
 const blankDiagram=name=>({id:uid('d'),type:'context',name:'시스템 컨텍스트',title:name+' — 시스템 컨텍스트',desc:'',nodes:[],edges:[]});
 async function projectDiagrams(pid){
@@ -1264,7 +1341,7 @@ async function backupProject(pid){
   try{
     const ds=await projectDiagrams(pid);
     const json=JSON.stringify({format:'c4-studio-project',version:1,exportedAt:new Date().toLocaleString('sv-SE').replace(' ','T'),project:{name:p.name,desc:p.desc||''},diagrams:ds},null,2);
-    if(dl){try{await dl.save({filename:safeName(p.name)+'.json',data:json});pnote('');return}catch(e){if(e&&e.code==='declined'){pnote('저장을 취소했어요.');return}}}
+    if(canSave()){try{await saveFile(safeName(p.name)+'.json',json);pnote('');return}catch(e){if(e&&e.code==='declined'){pnote('저장을 취소했어요.');return}}}
     await navigator.clipboard.writeText(json);pnote('파일 저장을 쓸 수 없어 JSON을 클립보드에 복사했어요. 텍스트 파일(.json)로 붙여넣어 보관하세요.');
   }catch(e){pnote('백업하지 못했어요.')}
 }
@@ -1334,12 +1411,177 @@ document.addEventListener('keydown',ev=>{if($('#lb').hidden)return;
   if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();lbClose()}
   else if(ev.key==='ArrowRight')lbShow(lbI+1);else if(ev.key==='ArrowLeft')lbShow(lbI-1);
   else if(ev.key==='+'||ev.key==='=')lbZoom(1.25);else if(ev.key==='-')lbZoom(1/1.25);},true);
-function showHome(){if(menu)closeMenu();$('#pov').classList.remove('on');renderHome();$('#home').hidden=false;$('#home').scrollTop=0;flush()}
-function startApp(){openProjects()}
+function hidePages(){['#pov','#auth','#adm'].forEach(x=>$(x).classList.remove('on'))}
+function showHome(){if(menu)closeMenu();hidePages();renderHome();$('#home').hidden=false;$('#home').scrollTop=0;flush()}
+function startApp(){if(mode==='firebase'&&!fb.member)return showAuth();openProjects()}
 $('#home').addEventListener('click',ev=>{const g=ev.target.closest('[data-go]')?.dataset.go;if(!g)return;
   if(g==='learn')return $('#learn').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   startApp()});
 $('#homeBtn').onclick=showHome;
+
+/* ---------- Firebase (GitHub Pages) ---------- */
+const CFG=window.C4_CONFIG||{};
+const FBV='13.4.0';
+const fbOn=!!(CFG.firebase&&CFG.firebase.apiKey&&CFG.firebase.projectId);
+const ADMINS=(CFG.admins||[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean);
+const fb={app:null,auth:null,fs:null,user:null,email:'',member:false,admin:false,unsubP:null,unsubM:null,members:[]};
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('load '+src));document.head.append(s)})}
+function firebaseStore(fs){
+  const docs=s=>s.docs.map(d=>Object.assign(clone(d.data()||{}),{id:d.id}));
+  const meta=s=>({fromCache:!!s.metadata.fromCache,hasPendingWrites:!!s.metadata.hasPendingWrites});
+  const P=id=>fs.collection('projects').doc(id),Dc=pid=>P(pid).collection('diagrams');
+  return {
+    projects:(cb,err)=>fs.collection('projects').onSnapshot(s=>cb(docs(s),meta(s)),err),
+    diagrams:(pid,cb,err)=>Dc(pid).onSnapshot(s=>cb(docs(s),meta(s)),err),
+    setProject:(id,b)=>P(id).set(Object.assign({},b,{updatedBy:fb.email})),
+    updProject:(id,b)=>P(id).update(Object.assign({},b,{updatedBy:fb.email})),
+    delProject:id=>P(id).delete(),
+    setDiagram:(pid,id,b)=>Dc(pid).doc(id).set(b),
+    delDiagram:(pid,id)=>Dc(pid).doc(id).delete(),
+    listDiagrams:pid=>Dc(pid).get().then(docs)
+  };
+}
+const AUTH_ERR={'auth/invalid-credential':'이메일 또는 비밀번호가 맞지 않아요.','auth/wrong-password':'이메일 또는 비밀번호가 맞지 않아요.','auth/user-not-found':'이메일 또는 비밀번호가 맞지 않아요.',
+  'auth/invalid-login-credentials':'이메일 또는 비밀번호가 맞지 않아요.','auth/invalid-email':'이메일 형식이 올바르지 않아요.','auth/missing-password':'비밀번호를 입력해 주세요.',
+  'auth/too-many-requests':'시도가 너무 많아요. 잠시 후 다시 시도해 주세요.','auth/network-request-failed':'네트워크에 연결할 수 없어요.','auth/user-disabled':'사용이 중지된 계정이에요. 운영자에게 문의하세요.',
+  'auth/weak-password':'비밀번호는 6자 이상이어야 해요.','auth/email-already-in-use':'이미 계정이 있는 이메일이에요.','auth/requires-recent-login':'보안을 위해 다시 로그인한 뒤 시도해 주세요.',
+  'auth/operation-not-allowed':'Firebase 콘솔에서 이메일/비밀번호 로그인을 사용 설정해 주세요.','auth/configuration-not-found':'Firebase 콘솔에서 Authentication을 시작하고 이메일/비밀번호 로그인을 켜 주세요.'};
+const authMsg=e=>AUTH_ERR[e&&e.code]||('문제가 생겼어요'+(e&&e.code?` (${e.code})`:'')+'. 잠시 후 다시 시도해 주세요.');
+function aMsg(t,ok){const m=$('#aMsg');m.textContent=t||'';m.className='amsg'+(t?ok?' ok':' err':'')}
+function authView(v){$('#authForm').hidden=v!=='form';$('#authWait').hidden=v!=='wait';$('#authDenied').hidden=v!=='denied'}
+function showAuth(){
+  if(menu)closeMenu();$('#home').hidden=true;$('#pov').classList.remove('on');$('#adm').classList.remove('on');$('#auth').classList.add('on');
+  authView(!fb.auth||fb.user===undefined?'wait':fb.user&&!fb.member?'denied':'form');
+  if(fb.user&&!fb.member)$('#adEmail').textContent=fb.email;
+  setTimeout(()=>{if(!$('#authForm').hidden)$('#aEmail').focus({preventScroll:true})},0);
+}
+$('#authForm').addEventListener('submit',async ev=>{
+  ev.preventDefault();const em=$('#aEmail').value.trim(),pw=$('#aPw').value;
+  if(!em||!pw)return aMsg('이메일과 비밀번호를 입력해 주세요.');
+  $('#aGo').disabled=true;aMsg('로그인하는 중…',true);
+  try{await fb.auth.signInWithEmailAndPassword(em,pw);$('#aPw').value='';aMsg('')}catch(e){aMsg(authMsg(e))}finally{$('#aGo').disabled=false}
+});
+$('#aReset').onclick=async()=>{
+  const em=$('#aEmail').value.trim();if(!em){aMsg('비밀번호를 재설정할 이메일을 위 칸에 입력해 주세요.');return $('#aEmail').focus()}
+  try{await fb.auth.sendPasswordResetEmail(em);aMsg('등록된 계정이면 비밀번호 재설정 메일을 보냈어요. 메일함(스팸함 포함)을 확인해 주세요.',true)}catch(e){aMsg(authMsg(e))}
+};
+$('#adOut').onclick=()=>signOut();
+async function signOut(){try{await flush()}catch(e){}try{await fb.auth.signOut()}catch(e){}}
+/* account menu */
+function acctLetter(){return (fb.email||'?')[0].toUpperCase()}
+function renderAcct(){
+  const on=mode==='firebase'&&fb.member;
+  for(const id of ['#acctBtn','#pAcct','#admAcct']){const b=$(id);b.hidden=!on;b.textContent=on?acctLetter():'';b.title=on?fb.email:''}
+}
+function openAcct(btn){
+  if(menu)return closeMenu();
+  menu=document.createElement('div');menu.className='menu amenu';menu.setAttribute('role','menu');
+  menu.innerHTML=`<p><b>${esc(fb.email)}</b>${fb.admin?'운영자':'팀원'}</p><hr>${fb.admin?'<button data-am="admin">회원 관리</button>':''}<button data-am="pw">비밀번호 변경</button><button data-am="out">로그아웃</button>`;
+  document.body.append(menu);const r=btn.getBoundingClientRect();
+  menu.style.left=Math.max(8,Math.min(r.right-menu.offsetWidth,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=r.bottom+6+'px';
+  menu.onclick=e=>{e.stopPropagation();const a=e.target.closest('[data-am]')?.dataset.am;if(!a)return;closeMenu();
+    if(a==='admin')openAdmin();if(a==='pw')askPassword();if(a==='out')signOut()};
+}
+$('#acctBtn').onclick=ev=>{ev.stopPropagation();openAcct(ev.currentTarget)};
+$('#pAcct').onclick=ev=>{ev.stopPropagation();openAcct(ev.currentTarget)};
+$('#admAcct').onclick=ev=>{ev.stopPropagation();openAcct(ev.currentTarget)};
+function askPassword(){
+  openModal({title:'비밀번호 변경',body:`<label class="fld"><span>현재 비밀번호</span><input type="password" id="pwCur" autocomplete="current-password"></label>
+    <label class="fld"><span>새 비밀번호 (6자 이상)</span><input type="password" id="pwNew" autocomplete="new-password"></label>
+    <label class="fld"><span>새 비밀번호 확인</span><input type="password" id="pwNew2" autocomplete="new-password"></label><p id="merr" style="color:#d6345f;margin:0;min-height:1em;font-size:13px"></p>`,
+    ok:'변경',focus:'#pwCur',onOk:()=>{
+      const cur=$('#pwCur').value,n1=$('#pwNew').value,n2=$('#pwNew2').value,er=$('#merr');
+      if(!cur||!n1)return er.textContent='모든 칸을 입력해 주세요.',false;
+      if(n1.length<6)return er.textContent='새 비밀번호는 6자 이상이어야 해요.',false;
+      if(n1!==n2)return er.textContent='새 비밀번호가 서로 달라요.',false;
+      er.textContent='변경하는 중…';$('#mok').disabled=true;
+      (async()=>{try{
+        const cred=firebase.auth.EmailAuthProvider.credential(fb.email,cur);
+        await fb.user.reauthenticateWithCredential(cred);await fb.user.updatePassword(n1);
+        $('#mok').disabled=false;closeModal();setStatus('idle','비밀번호를 바꿨어요');
+      }catch(e){$('#mok').disabled=false;er.textContent=authMsg(e)}})();
+      return false;
+    }});
+}
+/* admin page */
+function openAdmin(){
+  if(!fb.admin)return;if(menu)closeMenu();flush();
+  $('#home').hidden=true;$('#pov').classList.remove('on');$('#auth').classList.remove('on');$('#adm').classList.add('on');$('#adm').scrollTop=0;
+  if(!fb.unsubM)fb.unsubM=fb.fs.collection('members').onSnapshot(s=>{fb.members=s.docs.map(d=>Object.assign(clone(d.data()||{}),{id:d.id}));renderMembers()},e=>{$('#mMsg').className='amsg err';$('#mMsg').textContent='회원 목록을 불러오지 못했어요. 보안 규칙(firestore.rules)을 게시했는지 확인해 주세요.'});
+  renderMembers();
+}
+$('#admBack').onclick=()=>openProjects();
+function renderMembers(){
+  const list=[...fb.members].sort((a,b)=>(b.addedAt||0)-(a.addedAt||0));
+  const admins=ADMINS.map(e=>({id:e,email:e,admin:true}));
+  const rows=[...admins,...list.filter(m=>!ADMINS.includes(m.id))];
+  $('#mcount').textContent=`등록된 계정 ${rows.length}개 (운영자 ${admins.length}명 포함)`;
+  $('#mlist').innerHTML=rows.map(m=>`<div class="mrow"><div><b>${esc(m.name||m.email||m.id)}${m.admin?'<span class="badge">운영자</span>':''}</b><span>${esc(m.email||m.id)}${m.addedAt?' · '+esc(fmtTime(m.addedAt))+' 추가':''}</span></div>${m.admin?'<span style="font-size:12px;color:var(--mute)">config.js에서 관리</span>':`<button class="btn sm danger" data-rm="${esc(m.id)}">접근 해제</button>`}</div>`).join('');
+}
+function genPw(){const c='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint32Array(10);crypto.getRandomValues(a);return [...a].map(x=>c[x%c.length]).join('')}
+$('#mGen').onclick=()=>{$('#mPw').value=genPw()};
+function mMsg(t,ok){const m=$('#mMsg');m.textContent=t||'';m.className='amsg'+(t?ok?' ok':' err':'')}
+$('#addForm').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const email=$('#mEmail').value.trim().toLowerCase(),name=$('#mName').value.trim(),pw=$('#mPw').value;
+  if(!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email))return mMsg('이메일 형식이 올바르지 않아요.');
+  if(ADMINS.includes(email)||fb.members.some(m=>m.id===email))return mMsg('이미 등록된 이메일이에요.');
+  if(pw.length<6)return mMsg('초기 비밀번호는 6자 이상이어야 해요. “생성”을 눌러 만들 수도 있어요.');
+  $('#mAdd').disabled=true;mMsg('추가하는 중…',true);
+  let existed=false,sec=null;
+  try{
+    sec=firebase.initializeApp(CFG.firebase,'c4add'+Date.now());
+    try{await sec.auth().createUserWithEmailAndPassword(email,pw)}catch(e){if(e&&e.code==='auth/email-already-in-use')existed=true;else throw e}
+    await fb.fs.collection('members').doc(email).set({email,name,addedAt:Date.now(),addedBy:fb.email});
+    mMsg('');
+    const site=location.origin+location.pathname;
+    const info=existed?`C4 스튜디오: ${site}\n이메일: ${email}\n(기존 비밀번호로 로그인하세요. 모르면 로그인 화면의 “비밀번호를 잊으셨나요?”를 누르세요.)`:`C4 스튜디오: ${site}\n이메일: ${email}\n초기 비밀번호: ${pw}\n로그인한 뒤 오른쪽 위 계정 메뉴에서 비밀번호를 바꿔 주세요.`;
+    $('#addResult').innerHTML=`<div class="addres"><b>${esc(name||email)} 님을 추가했어요.</b>${existed?'<p style="margin:6px 0 0;color:var(--mute)">이미 Firebase 계정이 있는 이메일이라 접근 권한만 열었어요.</p>':''}<pre id="addInfo">${esc(info)}</pre><button class="btn" id="addCopy">전달할 내용 복사</button></div>`;
+    $('#addCopy').onclick=async()=>{try{await navigator.clipboard.writeText(info);$('#addCopy').textContent='복사했어요'}catch(e){$('#addCopy').textContent='복사하지 못했어요 · 직접 선택해 복사하세요'}};
+    $('#mEmail').value='';$('#mName').value='';$('#mPw').value='';
+  }catch(e){mMsg(e&&e.code==='permission-denied'?'권한이 없어요. firestore.rules의 운영자 이메일과 config.js의 admins가 같은지 확인해 주세요.':authMsg(e))}
+  finally{$('#mAdd').disabled=false;if(sec){try{await sec.auth().signOut()}catch(e){}try{await sec.delete()}catch(e){}}}
+});
+$('#mlist').addEventListener('click',ev=>{
+  const id=ev.target.closest('[data-rm]')?.dataset.rm;if(!id)return;
+  const m=fb.members.find(x=>x.id===id);
+  openModal({title:'접근을 해제할까요?',body:`<p><b style="color:var(--ink)">${esc(m?.name||id)}</b> (${esc(id)}) 님은 더 이상 C4 스튜디오에 로그인해 프로젝트를 볼 수 없어요. 프로젝트와 다이어그램은 그대로 남아요. 나중에 같은 이메일로 다시 추가하면 접근이 복구돼요.</p>`,
+    ok:'접근 해제',danger:true,focus:'#mcancel',onOk:()=>{fb.fs.collection('members').doc(id).delete().catch(()=>mMsg('해제하지 못했어요. 잠시 후 다시 시도해 주세요.'))}});
+});
+/* auth state */
+async function onUser(u){
+  fb.unsubP?.();fb.unsubP=null;fb.unsubM?.();fb.unsubM=null;fb.members=[];
+  if(PID)closeProject();
+  fb.user=u;fb.email=u?(u.email||'').toLowerCase():'';fb.member=false;fb.admin=false;store=null;PROJECTS=[];projLoaded=false;
+  if(!u){renderAcct();if(!homeOpen())showAuth();else authView('form');return}
+  fb.admin=ADMINS.includes(fb.email);
+  let ok=fb.admin;
+  if(!ok){try{ok=(await fb.fs.collection('members').doc(fb.email).get()).exists}catch(e){ok=false}}
+  if(fb.user!==u)return;
+  fb.member=ok;renderAcct();
+  if(!ok){if(!homeOpen())showAuth();else authView('denied');$('#adEmail').textContent=fb.email;return}
+  store=firebaseStore(fb.fs);startProjects();
+  if($('#auth').classList.contains('on'))openProjects();
+}
+function startProjects(){
+  loadState='projects';clearTimeout(slowT);slowT=setTimeout(()=>{if(loadState==='projects'){loadState='slow';updEmpty()}},10000);
+  showBanner();updEmpty();
+  const un=store.projects(onProjects,e=>{loadState='';projLoaded=true;
+    if(mode==='firebase'&&e&&e.code==='permission-denied'){fb.member=false;renderAcct();showAuth();authView('denied');$('#adEmail').textContent=fb.email;return}
+    openProjects(mode==='firebase'?'데이터베이스에 연결하지 못했어요. 보안 규칙과 config.js 설정을 확인해 주세요.':'공유 저장소에 연결하지 못했어요. 페이지를 새로고침해 주세요.')});
+  if(mode==='firebase')fb.unsubP=un;
+}
+async function bootFirebase(){
+  mode='firebase';showBanner();
+  try{
+    for(const m of ['app','auth','firestore'])await loadScript(`https://cdn.jsdelivr.net/npm/firebase@${FBV}/firebase-${m}-compat.js`);
+    fb.app=firebase.initializeApp(CFG.firebase);fb.auth=firebase.auth();fb.fs=firebase.firestore();
+    fb.user=undefined;
+    fb.auth.onAuthStateChanged(u=>{onUser(u)});
+  }catch(e){
+    aMsg('Firebase를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.');authView('form');
+  }
+}
 
 /* ---------- boot ---------- */
 renderHome();
@@ -1349,15 +1591,14 @@ addEventListener('pagehide',()=>{flush()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
 if(document.fonts)document.fonts.ready.then(()=>req());
 (async()=>{
+  if(!(window.claude&&window.claude.use)&&fbOn)return bootFirebase();
   let db=null;
   if(window.claude&&window.claude.use){
     slowT=setTimeout(()=>{if(mode==='loading'){loadState='slow';updEmpty()}},10000);
     try{db=await window.claude.use('db')}catch(e){db=null}
   }
   store=db?remoteStore(db):localStore();mode=db?'shared':'local';
-  loadState='projects';clearTimeout(slowT);slowT=setTimeout(()=>{if(loadState==='projects'){loadState='slow';updEmpty()}},10000);
-  showBanner();updEmpty();
-  store.projects(onProjects,e=>{loadState='';projLoaded=true;openProjects('공유 저장소에 연결하지 못했어요. 페이지를 새로고침해 주세요.')});
+  startProjects();
 })();
 }
 </script>

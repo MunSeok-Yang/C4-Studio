@@ -1,0 +1,43 @@
+rules_version = '2';
+
+// C4 스튜디오 Firestore 보안 규칙
+// - 운영자 이메일(아래 isAdmin)과 members 컬렉션에 등록된 이메일만 데이터를 읽고 쓸 수 있어요.
+// - members(회원 목록)는 운영자만 추가·삭제할 수 있어요.
+// - 운영자 이메일을 바꾸면 config.js의 admins도 똑같이 바꿔 주세요.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email is string;
+    }
+    function email() {
+      return request.auth.token.email.lower();
+    }
+    function isAdmin() {
+      return signedIn() && email() in ['alex351700@gmail.com'];
+    }
+    function isMember() {
+      return signedIn() && (isAdmin() || exists(/databases/$(database)/documents/members/$(email())));
+    }
+
+    // 회원 목록: 본인 문서 읽기(로그인 확인용), 운영자는 전체 관리
+    match /members/{memberEmail} {
+      allow read: if isAdmin() || (signedIn() && memberEmail == email());
+      allow write: if isAdmin();
+    }
+
+    // 프로젝트와 다이어그램: 등록된 회원만
+    match /projects/{projectId} {
+      allow read, write: if isMember();
+
+      match /diagrams/{diagramId} {
+        allow read, write: if isMember();
+      }
+    }
+
+    // 그 밖의 모든 경로는 막음
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
