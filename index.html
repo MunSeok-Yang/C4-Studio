@@ -312,7 +312,7 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
 .acctb[hidden]{display:none}
 .pbar .acctb{margin-left:auto}
 .pbar .hwrap>.right{display:flex;gap:8px;align-items:center}
-.amenu{min-width:240px}.amenu p{margin:4px 12px 8px;font-size:13px;color:var(--mute);overflow-wrap:anywhere}.amenu p b{display:block;color:var(--ink);font-size:14px}
+.amenu{min-width:240px;max-width:calc(100vw - 16px)}.amenu p{margin:4px 12px 8px;font-size:13px;color:var(--mute)}.amenu p b{display:block;width:auto;color:var(--ink);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .amenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 .authwrap{max-width:460px;margin:0 auto;padding:48px clamp(16px,4vw,24px) 64px}
 .authcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px}
@@ -1476,8 +1476,9 @@ function renderAcct(){
 function openAcct(btn){
   if(menu)return closeMenu();
   menu=document.createElement('div');menu.className='menu amenu';menu.setAttribute('role','menu');
-  menu.innerHTML=`<p><b>${esc(fb.email)}</b>${fb.admin?'운영자':'팀원'}</p><hr>${fb.admin?'<button data-am="admin">회원 관리</button>':''}<button data-am="pw">비밀번호 변경</button><button data-am="out">로그아웃</button>`;
-  document.body.append(menu);const r=btn.getBoundingClientRect();
+  menu.innerHTML=`<p><b title="${esc(fb.email)}">${esc(fb.email)}</b>${fb.admin?'운영자':'팀원'}</p><hr>${fb.admin?'<button data-am="admin">회원 관리</button>':''}<button data-am="pw">비밀번호 변경</button><button data-am="out">로그아웃</button>`;
+  menu.style.left='0px';menu.style.top='0px';document.body.append(menu);const r=btn.getBoundingClientRect();
+  menu.style.width=Math.min(menu.offsetWidth+2,innerWidth-16)+'px'; // fix width before moving right, so it doesn't shrink and wrap
   menu.style.left=Math.max(8,Math.min(r.right-menu.offsetWidth,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=r.bottom+6+'px';
   menu.onclick=e=>{e.stopPropagation();const a=e.target.closest('[data-am]')?.dataset.am;if(!a)return;closeMenu();
     if(a==='admin')openAdmin();if(a==='pw')askPassword();if(a==='out')signOut()};
