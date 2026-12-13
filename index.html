@@ -343,27 +343,6 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
 @media(max-width:700px){.addm{grid-template-columns:1fr}.mrow .acts2{width:100%}}
 #auth,#adm{z-index:37}
 </style>
-<main class="ppage" id="act" aria-labelledby="actT" style="z-index:38">
-  <div class="pbar"><div class="hwrap"><button class="brand homeb" data-home title="메인화면" aria-label="메인화면으로"><i><b></b><b></b><b></b><b></b></i>C4 스튜디오</button></div></div>
-  <div class="authwrap">
-    <div class="authcard" id="actWait"><h1>링크 확인 중…</h1><p>메일의 링크가 올바른지 확인하고 있어요.</p></div>
-    <form class="authcard" id="actForm" novalidate hidden>
-      <h1 id="actT">비밀번호 설정</h1>
-      <p><b id="actEmail" style="color:var(--ink)"></b> 계정에서 사용할 새 비밀번호를 정해 주세요.</p>
-      <input type="email" id="actUser" autocomplete="username" hidden>
-      <label class="fld"><span>새 비밀번호 (6자 이상)</span><input type="password" id="actPw" autocomplete="new-password" minlength="6"></label>
-      <label class="fld"><span>새 비밀번호 확인</span><input type="password" id="actPw2" autocomplete="new-password"></label>
-      <label class="chk" style="font-size:14px"><input type="checkbox" id="actShow">비밀번호 보기</label>
-      <button class="btn primary" type="submit" id="actGo">비밀번호 저장하고 로그인</button>
-      <p class="amsg" id="actMsg" aria-live="polite"></p>
-    </form>
-    <div class="authcard" id="actBad" hidden>
-      <h1>링크를 쓸 수 없어요</h1>
-      <p id="actBadMsg">링크가 만료되었거나 이미 사용되었어요.</p>
-      <button class="btn primary" id="actToLogin">로그인 화면으로</button>
-    </div>
-  </div>
-</main>
 <main class="ppage" id="auth" aria-labelledby="authT">
   <div class="pbar"><div class="hwrap"><button class="brand homeb" data-home title="메인화면" aria-label="메인화면으로"><i><b></b><b></b><b></b><b></b></i>C4 스튜디오</button></div></div>
   <div class="authwrap">
@@ -1044,7 +1023,7 @@ props.addEventListener('click',ev=>{
 document.addEventListener('keydown',ev=>{
   const tag=ev.target.tagName;const typing=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT';
   if($('#mov').classList.contains('on')){if(ev.key==='Escape')closeModal();return}
-  if(homeOpen()||$('#auth').classList.contains('on')||$('#adm').classList.contains('on')||$('#act').classList.contains('on'))return;
+  if(homeOpen()||$('#auth').classList.contains('on')||$('#adm').classList.contains('on'))return;
   if($('#ov').classList.contains('on')){if(ev.key==='Escape')closeX();return}
   const mod=ev.ctrlKey||ev.metaKey;
   if($('#pov').classList.contains('on')){if(ev.key==='Escape'&&PID)closeProjects();return}
@@ -1440,7 +1419,7 @@ document.addEventListener('keydown',ev=>{if($('#lb').hidden)return;
   if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();lbClose()}
   else if(ev.key==='ArrowRight')lbShow(lbI+1);else if(ev.key==='ArrowLeft')lbShow(lbI-1);
   else if(ev.key==='+'||ev.key==='=')lbZoom(1.25);else if(ev.key==='-')lbZoom(1/1.25);},true);
-function hidePages(){['#pov','#auth','#adm','#act'].forEach(x=>$(x).classList.remove('on'))}
+function hidePages(){['#pov','#auth','#adm'].forEach(x=>$(x).classList.remove('on'))}
 function showHome(){if(menu)closeMenu();hidePages();renderHome();$('#home').hidden=false;$('#home').scrollTop=0;flush()}
 function startApp(){if(mode==='firebase'&&!fb.member)return showAuth();openProjects()}
 $('#home').addEventListener('click',ev=>{const g=ev.target.closest('[data-go]')?.dataset.go;if(!g)return;
@@ -1609,44 +1588,6 @@ function startProjects(){
     openProjects(mode==='firebase'?'데이터베이스에 연결하지 못했어요. 보안 규칙과 config.js 설정을 확인해 주세요.':'공유 저장소에 연결하지 못했어요. 페이지를 새로고침해 주세요.')});
   if(mode==='firebase')fb.unsubP=un;
 }
-/* email action page (password reset / invite link). Used when the email template's action URL points to this site. */
-const actQ=new URLSearchParams(location.search),actMode=actQ.get('mode'),actCode=actQ.get('oobCode');
-let actEmailAddr='';
-function actView(v){$('#actWait').hidden=v!=='wait';$('#actForm').hidden=v!=='form';$('#actBad').hidden=v!=='bad'}
-function actMsg(t,ok){const m=$('#actMsg');m.textContent=t||'';m.className='amsg'+(t?ok?' ok':' err':'')}
-function clearActUrl(){try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}}
-async function showAction(){
-  $('#act').classList.add('on');actView('wait');
-  if(actMode!=='resetPassword'){$('#actBadMsg').textContent='이 링크는 C4 스튜디오에서 처리하지 않는 종류예요.';actView('bad');clearActUrl();return}
-  try{
-    actEmailAddr=await fb.auth.verifyPasswordResetCode(actCode);
-    $('#actEmail').textContent=actEmailAddr;$('#actUser').value=actEmailAddr;actView('form');
-    setTimeout(()=>$('#actPw').focus(),0);
-  }catch(e){
-    $('#actBadMsg').textContent=e&&e.code==='auth/expired-action-code'?'링크가 만료되었어요. 운영자에게 초대 메일을 다시 보내 달라고 하거나, 로그인 화면의 “비밀번호를 잊으셨나요?”로 새 링크를 받으세요.':
-      e&&e.code==='auth/invalid-action-code'?'이미 사용했거나 올바르지 않은 링크예요. 로그인 화면의 “비밀번호를 잊으셨나요?”로 새 링크를 받을 수 있어요.':authMsg(e);
-    actView('bad');clearActUrl();
-  }
-}
-$('#actShow').onchange=e=>{const t=e.target.checked?'text':'password';$('#actPw').type=t;$('#actPw2').type=t};
-$('#actForm').addEventListener('submit',async ev=>{
-  ev.preventDefault();const p1=$('#actPw').value,p2=$('#actPw2').value;
-  if(p1.length<6)return actMsg('비밀번호는 6자 이상이어야 해요.');
-  if(p1!==p2)return actMsg('두 비밀번호가 서로 달라요.');
-  $('#actGo').disabled=true;actMsg('저장하는 중…',true);
-  try{
-    await fb.auth.confirmPasswordReset(actCode,p1);clearActUrl();
-    actMsg('비밀번호를 저장했어요. 로그인하는 중…',true);
-    try{
-      await fb.auth.signInWithEmailAndPassword(actEmailAddr,p1);
-      $('#act').classList.remove('on');showAuth();authView('wait');
-    }catch(e){$('#act').classList.remove('on');showAuth();$('#aEmail').value=actEmailAddr;aMsg('비밀번호를 저장했어요. 새 비밀번호로 로그인해 주세요.',true)}
-  }catch(e){
-    actMsg(e&&(e.code==='auth/expired-action-code'||e.code==='auth/invalid-action-code')?'링크가 만료되었거나 이미 사용되었어요. 새 링크를 받아 주세요.':authMsg(e));
-  }finally{$('#actGo').disabled=false}
-});
-$('#actToLogin').onclick=()=>{$('#act').classList.remove('on');showAuth()};
-
 async function bootFirebase(){
   mode='firebase';showBanner();
   try{
@@ -1655,7 +1596,6 @@ async function bootFirebase(){
     try{fb.auth.languageCode='ko'}catch(e){}
     fb.user=undefined;
     fb.auth.onAuthStateChanged(u=>{onUser(u)});
-    if(actMode&&actCode)showAction();
   }catch(e){
     aMsg('Firebase를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.');authView('form');
   }
