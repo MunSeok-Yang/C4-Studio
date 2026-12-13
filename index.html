@@ -52,6 +52,11 @@ header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px
 .menu button{display:flex;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;gap:10px;align-items:baseline}
 .menu button:hover{background:var(--field)}
 .pdrop{width:min(340px,calc(100vw - 16px));padding:8px}
+.shmenu{width:min(380px,calc(100vw - 16px));padding:14px}
+.shmenu h3{margin:0 0 4px;font-size:16px}.shmenu p{margin:0 0 10px;font-size:13px;color:var(--mute)}
+.shmenu input{width:100%;border:1px solid var(--line);background:var(--field);border-radius:8px;min-height:40px;padding:0 10px;font-size:13px;margin-bottom:10px}
+.shmenu .row{margin:0}.shmenu .row button{display:inline-flex;width:auto}
+.shmenu .ok{color:#178a5b;font-weight:600;font-size:13px;margin:0 0 8px}
 .pdrop input{width:100%;border:1px solid var(--line);background:var(--field);border-radius:8px;padding:9px 12px;font-size:16px;min-height:42px;margin-bottom:6px}
 .pdl{max-height:min(320px,50vh);overflow:auto}
 .pdl button{display:grid;gap:1px;align-items:start;min-height:44px;grid-template-columns:1fr auto}
@@ -193,6 +198,7 @@ header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px
     <button class="ib acctb" id="acctBtn" hidden aria-haspopup="menu" aria-label="내 계정"></button>
     <button class="ib" id="undo" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소">↶</button>
     <button class="ib" id="redo" title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행">↷</button>
+    <button class="ib" id="shareBtn" hidden style="padding:0 14px" aria-haspopup="dialog">공유</button>
     <button class="ib primary" id="exportBtn">내보내기</button>
   </div>
 </header>
@@ -603,7 +609,7 @@ function writeErr(e){
 function setRO(v){ro=v;document.body.classList.toggle('ro',v);showBanner();renderAll()}
 function showBanner(){const b=$('#banner');
   if(mode==='firebase'&&fb.viewer){
-    b.hidden=false;b.innerHTML=`보기 전용 · ${esc(teamName()||'팀')}`+(fb.myReq?' · 가입 요청 대기 중':'<button type="button" id="bJoin">가입 요청</button>');
+    b.hidden=false;b.innerHTML=`보기 전용 · ${esc(teamName()||'팀')}${PID&&PROJECTS.find(p=>p.id===PID)?' · '+esc(PROJECTS.find(p=>p.id===PID).name):''}`+(fb.myReq?' · 가입 요청 대기 중':'<button type="button" id="bJoin">가입 요청</button>');
     const j=$('#bJoin');if(j)j.onclick=()=>startJoin();return}
   const t=ro?(mode==='firebase'?'권한이 없어 변경 내용이 저장되지 않아요. 운영자에게 문의하세요.':'보기 권한만 있어 변경 내용이 저장되지 않아요.'):mode==='local'?'공유 저장소에 연결되지 않아 이 브라우저에만 저장하고 있어요.':'';
   b.textContent=t;b.hidden=!t}
@@ -789,6 +795,7 @@ const req=()=>{if(!raf)raf=requestAnimationFrame(draw)};
 
 /* ---------- tabs / palette / props ---------- */
 function renderTabs(){
+  if(mode==='firebase')renderShare();
   $('#projName').textContent=PID?(PROJECTS.find(p=>p.id===PID)?.name||'프로젝트'):'프로젝트 선택';
   $('#projBtn small').textContent=mode==='firebase'&&teamName()?teamName()+(fb.viewer?' · 보기 전용':''):'프로젝트';
   if(!PID){$('#tabs').innerHTML='';return}
@@ -1288,6 +1295,7 @@ function onProjects(list,meta){
     if(prefs.pid&&PROJECTS.some(p=>p.id===prefs.pid))openProject(prefs.pid);else if(!homeOpen())openProjects();
   }
   renderTabs();updEmpty();if(projectsOpen())renderProjects();
+  if(mode==='firebase'&&fb.viewer)showBanner();
 }
 function onDiagrams(list,meta){
   if(drag){pendingSnap=[list,meta];return}
@@ -1322,7 +1330,7 @@ function onDiagrams(list,meta){
   if(!props.contains(document.activeElement))renderProps();
   setHint();draw();
   if(firstD&&out.length){firstD=false;requestAnimationFrame(fit)}else if(switched&&out.length)requestAnimationFrame(fit);
-  if(!meta.fromCache&&!flushing&&S.diagrams.every((d,i)=>body(d,i)===lastSaved.get(d.id)))setStatus('saved');
+  if(!ro&&!meta.fromCache&&!flushing&&S.diagrams.every((d,i)=>body(d,i)===lastSaved.get(d.id)))setStatus('saved');
 }
 async function openProject(pid){
   if(PID&&PID!==pid)await flush();
@@ -1549,19 +1557,22 @@ const ADMINS=(CFG.admins||[]).map(x=>String(x).trim().toLowerCase()).filter(Bool
 const fb={app:null,auth:null,fs:null,user:null,email:'',name:'',anon:false,member:false,admin:false,blocked:false,
   teams:[],teamsLoaded:false,tid:null,viewer:false,teamInfo:null,myReq:null,reqs:[],users:[],
   unsubP:null,unsubT:null,unsubR:null,unsubU:null,unsubMy:null};
-const LINK=(()=>{const q=new URLSearchParams(location.search),t=q.get('team'),k=q.get('key');return t&&k&&/^[A-Za-z0-9_-]{1,60}$/.test(t)&&/^[A-Za-z0-9_-]{8,80}$/.test(k)?{tid:t,key:k}:null})();
+const LINK=(()=>{const q=new URLSearchParams(location.search),t=q.get('team'),p=q.get('project'),k=q.get('key'),ok=v=>v&&/^[A-Za-z0-9_-]{1,60}$/.test(v);
+  return ok(t)&&ok(p)&&k&&/^[A-Za-z0-9_-]{8,80}$/.test(k)?{tid:t,pid:p,key:k}:null})();
 function clearLink(){try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}}
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('load '+src));document.head.append(s)})}
 function rnd(n){const c='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint32Array(n);crypto.getRandomValues(a);return [...a].map(x=>c[x%c.length]).join('')}
 const curTeam=()=>fb.teams.find(t=>t.id===fb.tid)||null;
 const isOwner=()=>!!curTeam()&&curTeam().ownerUid===fb.user?.uid;
 const teamName=()=>curTeam()?.name||fb.teamInfo?.name||'';
-function firebaseStore(fs,tid){
+function firebaseStore(fs,tid,onlyPid){
   const docs=s=>s.docs.map(d=>Object.assign(clone(d.data()||{}),{id:d.id}));
   const meta=s=>({fromCache:!!s.metadata.fromCache,hasPendingWrites:!!s.metadata.hasPendingWrites});
   const Pc=fs.collection('teams').doc(tid).collection('projects'),P=id=>Pc.doc(id),Dc=pid=>P(pid).collection('diagrams');
   return {
-    projects:(cb,err)=>Pc.onSnapshot({includeMetadataChanges:true},s=>cb(docs(s),meta(s)),err),
+    projects:onlyPid // a viewer may read only the shared project, so watch that one document
+      ?(cb,err)=>P(onlyPid).onSnapshot({includeMetadataChanges:true},d=>cb(d.exists?[Object.assign(clone(d.data()||{}),{id:d.id})]:[],{fromCache:!!d.metadata?.fromCache}),err)
+      :(cb,err)=>Pc.onSnapshot({includeMetadataChanges:true},s=>cb(docs(s),meta(s)),err),
     diagrams:(pid,cb,err)=>Dc(pid).onSnapshot({includeMetadataChanges:true},s=>cb(docs(s),meta(s)),err),
     setProject:(id,b)=>P(id).set(Object.assign({},b,{updatedBy:fb.email})),
     updProject:(id,b)=>P(id).update(Object.assign({},b,{updatedBy:fb.email})),
@@ -1673,13 +1684,13 @@ function askPassword(){
 const T=tid=>fb.fs.collection('teams').doc(tid);
 function stopTeamData(){fb.unsubP?.();fb.unsubP=null;fb.unsubR?.();fb.unsubR=null;fb.unsubMy?.();fb.unsubMy=null;fb.reqs=[];fb.myReq=null}
 // open a team: as a member (edit) or as a viewer through its link (read-only)
-function useTeam(tid,asViewer){
+function useTeam(tid,asViewer,onlyPid){
   if(fb.tid===tid&&fb.viewer===!!asViewer&&store)return;
   flush();if(PID)closeProject();stopTeamData();
   fb.tid=tid;fb.viewer=!!asViewer;fb.teamInfo=null;PROJECTS=[];projLoaded=false;
-  if(!tid){store=null;setRO(false);renderTeamBar();if(projectsOpen())renderProjects();return}
+  if(!tid){store=null;setRO(false);renderTeamBar();renderShare();if(projectsOpen())renderProjects();return}
   if(!asViewer){prefs.tid=tid;prefs.pid=(prefs.tpid||{})[tid]||null;savePrefs()}else prefs.pid=null;
-  store=firebaseStore(fb.fs,tid);setRO(!!asViewer);
+  store=firebaseStore(fb.fs,tid,asViewer?onlyPid:null);setRO(!!asViewer);renderShare();
   T(tid).collection('public').doc('info').get().then(d=>{if(fb.tid===tid){fb.teamInfo=d.exists?d.data():null;renderTeamBar();renderTabs();showBanner()}}).catch(()=>{});
   if(isOwner())fb.unsubR=T(tid).collection('requests').onSnapshot(s=>{fb.reqs=s.docs.map(d=>Object.assign(clone(d.data()||{}),{id:d.id}));renderTeamBar();if($('#tm').classList.contains('on'))renderTeamPage()},()=>{});
   if(asViewer&&!fb.anon&&fb.user)fb.unsubMy=T(tid).collection('requests').doc(fb.user.uid).onSnapshot(d=>{fb.myReq=d.exists?d.data():null;renderTeamBar();showBanner()},()=>{});
@@ -1688,7 +1699,10 @@ function useTeam(tid,asViewer){
 function onTeams(list){
   fb.teams=list.filter(t=>t&&typeof t.name==='string'&&Array.isArray(t.memberUids)).sort((a,b)=>a.name.localeCompare(b.name,'ko'));fb.teamsLoaded=true;
   // a viewer who was approved becomes a member automatically
-  if(fb.viewer&&fb.teams.some(t=>t.id===fb.tid)){const t=fb.tid;fb.tid=null;useTeam(t,false);clearLink();sessionStorage.removeItem('c4join');toastP('가입 요청이 승인됐어요. 이제 이 팀의 프로젝트를 편집할 수 있어요.')}
+  if(fb.viewer&&fb.teams.some(t=>t.id===fb.tid)){const t=fb.tid,keep=PID;fb.tid=null;
+    if(keep){prefs.tpid=prefs.tpid||{};prefs.tpid[t]=keep;savePrefs()}
+    useTeam(t,false);clearLink();sessionStorage.removeItem('c4join');
+    toastP('가입 요청이 승인됐어요. 이제 이 팀의 프로젝트를 편집할 수 있어요.');setStatus('idle','가입 요청이 승인됐어요')}
   if(!fb.viewer){
     if(fb.tid&&!fb.teams.some(t=>t.id===fb.tid)){useTeam(null);if(projectsOpen()||$('#tm').classList.contains('on'))openProjects('팀에서 나왔거나 팀이 삭제되었어요.')}
     if(!fb.tid&&fb.teams.length){const pick=fb.teams.find(t=>t.id===prefs.tid)||fb.teams[0];useTeam(pick.id,false)}
@@ -1704,10 +1718,10 @@ function renderTeamBar(){
   if(fb.viewer){
     const name=esc(teamName()||'이 팀');
     const req=fb.myReq?`<span class="role">가입 요청을 보냈어요 · 팀장 승인 대기 중</span><button class="btn sm" data-t="cancelreq">요청 취소</button>`:`<button class="btn sm primary" data-t="join">이 팀에 가입 요청</button>`;
-    bar.innerHTML=`<div class="viewnote"><p><b>${name}</b> 팀의 프로젝트를 보기 전용으로 보고 있어요.</p>${req}${fb.member&&fb.teams.length?'<button class="btn sm" data-t="mine">내 팀으로 돌아가기</button>':''}</div>`;
+    bar.innerHTML=`<div class="viewnote"><p><b>${name}</b> 팀의 프로젝트를 공유 링크로 보고 있어요(보기 전용).</p>${req}${fb.member&&fb.teams.length?'<button class="btn sm" data-t="mine">내 팀으로 돌아가기</button>':''}</div>`;
     return;
   }
-  if(!fb.teams.length){bar.innerHTML=`<div class="viewnote"><p>아직 속한 팀이 없어요. 팀을 만들거나, 팀장에게 받은 보기 전용 링크로 가입을 요청하세요.</p><button class="btn sm primary" data-t="new">+ 새 팀 만들기</button></div>`;return}
+  if(!fb.teams.length){bar.innerHTML=`<div class="viewnote"><p>아직 속한 팀이 없어요. 팀을 만들거나, 팀 멤버에게 받은 프로젝트 공유 링크로 가입을 요청하세요.</p><button class="btn sm primary" data-t="new">+ 새 팀 만들기</button></div>`;return}
   const t=curTeam(),own=isOwner(),n=fb.reqs.length;
   bar.innerHTML=`<label for="tsel">팀<select id="tsel">${fb.teams.map(x=>`<option value="${esc(x.id)}"${x.id===fb.tid?' selected':''}>${esc(x.name)}</option>`).join('')}<option value="__new">+ 새 팀 만들기</option></select></label>
     <span class="role">${t?(own?'팀장':'멤버')+' · 멤버 '+t.memberUids.length+'명':''}</span><span class="sp"></span>
@@ -1730,13 +1744,42 @@ async function createTeam(name,desc,silent){
   const tid=uid('t'),u=fb.user;
   const members={[u.uid]:{email:fb.email,name:fb.name,role:'owner',joinedAt:Date.now()}};
   try{
-    await T(tid).set({name,desc,ownerUid:u.uid,ownerEmail:fb.email,createdAt:Date.now(),viewKey:rnd(22),members,memberUids:[u.uid]});
+    await T(tid).set({name,desc,ownerUid:u.uid,ownerEmail:fb.email,createdAt:Date.now(),members,memberUids:[u.uid]});
     await T(tid).collection('public').doc('info').set({name,desc});
     prefs.tid=tid;savePrefs();
     if(!silent){fb.tid=null;useTeam(tid,false);openProjects();toastP(`“${name}” 팀을 만들었어요. 이제 프로젝트를 만들어 보세요.`)}
     return tid;
   }catch(e){toastP('팀을 만들지 못했어요. '+authMsg(e));throw e}
 }
+
+/* project share link (editor 공유 button) */
+const shareLink=(pid,key)=>`${siteUrl()}?team=${encodeURIComponent(fb.tid)}&project=${encodeURIComponent(pid)}&key=${encodeURIComponent(key)}`;
+function renderShare(){const b=$('#shareBtn');if(b)b.hidden=!(mode==='firebase'&&fb.member&&!fb.viewer&&fb.tid&&PID)}
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
+async function openShare(btn){
+  if(menu)return closeMenu();
+  const p=PROJECTS.find(x=>x.id===PID);if(!p)return;
+  let key=p.shareKey;
+  if(!key){key=rnd(22);try{await store.updProject(PID,{shareKey:key})}catch(e){setStatus('error','공유 링크를 만들지 못했어요');return}}
+  const url=shareLink(PID,key),copied=await copyText(url);
+  showShareMenu(btn,url,copied,p.name);
+}
+function showShareMenu(btn,url,copied,pname){
+  if(menu)closeMenu();
+  menu=document.createElement('div');menu.className='menu shmenu';menu.setAttribute('role','dialog');menu.setAttribute('aria-label','프로젝트 공유');
+  menu.innerHTML=`<p class="ok">${copied?'✓ 보기 전용 링크를 복사했어요':'아래 링크를 복사해 보내세요'}</p><h3>“${esc(pname)}” 공유</h3>
+    <p>링크를 받은 사람은 로그인 없이 이 프로젝트만 볼 수 있어요(편집 불가). 로그인하면 팀 가입을 요청할 수 있어요.</p>
+    <input readonly value="${esc(url)}" aria-label="공유 링크"><div class="row"><button class="btn sm" data-sh="copy">다시 복사</button><button class="btn sm" data-sh="regen">새 링크 만들기</button><button class="btn sm danger" data-sh="stop">공유 중지</button></div>`;
+  document.body.append(menu);const r=btn.getBoundingClientRect();
+  menu.style.left=Math.max(8,Math.min(r.right-menu.offsetWidth,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=r.bottom+6+'px';
+  const inp=menu.querySelector('input');if(!copied){inp.focus();inp.select()}
+  menu.onclick=async e=>{e.stopPropagation();const a=e.target.closest('[data-sh]')?.dataset.sh;if(!a)return;const ok=menu.querySelector('.ok');
+    if(a==='copy'){const c=await copyText(inp.value);ok.textContent=c?'✓ 다시 복사했어요':'링크를 직접 선택해 복사하세요';if(!c)inp.select()}
+    if(a==='regen'){const key=rnd(22);try{await store.updProject(PID,{shareKey:key});inp.value=shareLink(PID,key);ok.textContent=(await copyText(inp.value))?'✓ 새 링크를 복사했어요. 예전 링크는 더 이상 열리지 않아요.':'새 링크를 만들었어요. 직접 복사해 주세요.'}catch(_){ok.textContent='새 링크를 만들지 못했어요.'}}
+    if(a==='stop'){try{await store.updProject(PID,{shareKey:null});closeMenu();setStatus('idle','공유를 중지했어요. 링크가 더 이상 열리지 않아요.')}catch(_){ok.textContent='공유를 중지하지 못했어요.'}}
+  };
+}
+$('#shareBtn').onclick=ev=>{ev.stopPropagation();openShare(ev.currentTarget)};
 
 /* team page (owner: manage · member: info & leave) */
 function openTeamPage(){
@@ -1746,7 +1789,6 @@ function openTeamPage(){
 }
 $('#tmBack').onclick=()=>openProjects();
 let tmT=0;function tmMsg(t,ok){clearTimeout(tmT);const m=$('#tmMsg');m.textContent=t||'';m.className='amsg'+(t?ok?' ok':' err':'');if(t&&ok)tmT=setTimeout(()=>tmMsg(''),6000)}
-const teamLink=t=>`${siteUrl()}?team=${encodeURIComponent(t.id)}&key=${encodeURIComponent(t.viewKey)}`;
 function renderTeamPage(){
   const t=curTeam();if(!t){openProjects();return}
   const own=isOwner();
@@ -1756,12 +1798,10 @@ function renderTeamPage(){
   let h='';
   if(own){
     h+=`<section class="tsec"><h2>팀 이름·설명</h2><p>프로젝트 목록과 보기 전용 링크 화면에 보여요.</p><div class="row"><button class="btn" data-tm="edit">이름·설명 바꾸기</button></div></section>`;
-    h+=`<section class="tsec"><h2>보기 전용 링크</h2><p>이 링크를 받은 사람은 로그인하지 않아도 팀 프로젝트를 볼 수 있고(편집 불가), 로그인한 뒤 가입을 요청할 수 있어요.</p>
-      <div class="linkbox"><input id="tmLink" readonly value="${esc(teamLink(t))}" aria-label="보기 전용 링크"><button class="btn primary" data-tm="copy">링크 복사</button><button class="btn" data-tm="regen">새 링크 만들기</button></div>
-      <p style="margin:8px 0 0;font-size:12px;color:var(--mute)">새 링크를 만들면 예전 링크는 더 이상 열리지 않아요.</p></section>`;
+    h+=`<section class="tsec"><h2>프로젝트 공유</h2><p>프로젝트 편집 화면 오른쪽 위의 <b>공유</b> 버튼으로 프로젝트별 보기 전용 링크를 만들 수 있어요. 링크를 받은 사람은 그 프로젝트만 볼 수 있고, 로그인한 뒤 이 팀에 가입을 요청할 수 있어요.</p></section>`;
     h+=`<section class="tsec"><h2>가입 요청 ${fb.reqs.length?`<span class="badge" style="background:var(--pink)">${fb.reqs.length}</span>`:''}</h2>${fb.reqs.length?'':'<p>받은 요청이 없어요.</p>'}
-      ${fb.reqs.map(r=>`<div class="mrow"><div><b>${esc(r.name||r.email)}</b><span>${esc(r.email)} · ${esc(fmtTime(r.createdAt))} 요청</span>${r.message?`<span class="msg">${esc(r.message)}</span>`:''}</div><span class="acts2"><button class="btn sm primary" data-ok="${esc(r.id)}">승인</button><button class="btn sm" data-no="${esc(r.id)}">거절</button></span></div>`).join('')}</section>`;
-    h+=`<section class="tsec"><h2>멤버 추가</h2><p>C4 스튜디오에 가입한 사람의 이메일을 입력하면 바로 멤버가 돼요. 아직 가입하지 않았다면 보기 전용 링크를 보내 가입 요청을 받으세요.</p>
+      ${fb.reqs.map(r=>`<div class="mrow"><div><b>${esc(r.name||r.email)}</b><span>${esc(r.email)} · ${esc(fmtTime(r.createdAt))} 요청${r.pid&&PROJECTS.find(p=>p.id===r.pid)?` · “${esc(PROJECTS.find(p=>p.id===r.pid).name)}” 공유 링크로`:''}</span>${r.message?`<span class="msg">${esc(r.message)}</span>`:''}</div><span class="acts2"><button class="btn sm primary" data-ok="${esc(r.id)}">승인</button><button class="btn sm" data-no="${esc(r.id)}">거절</button></span></div>`).join('')}</section>`;
+    h+=`<section class="tsec"><h2>멤버 추가</h2><p>C4 스튜디오에 가입한 사람의 이메일을 입력하면 바로 멤버가 돼요. 아직 가입하지 않았다면 프로젝트 공유 링크를 보내 가입 요청을 받으세요.</p>
       <form class="addrow" id="tmAdd" novalidate><input type="email" id="tmEmail" placeholder="이메일" autocomplete="off" aria-label="추가할 멤버 이메일"><button class="btn primary" type="submit">추가</button></form></section>`;
   }
   h+=`<section class="tsec"><h2>멤버 ${members.length}명</h2>
@@ -1783,16 +1823,13 @@ async function addMemberByEmail(email){
   tmMsg('찾는 중…',true);
   try{
     const d=await fb.fs.collection('emails').doc(email).get();
-    if(!d.exists)return tmMsg('아직 C4 스튜디오에 가입하지 않은 이메일이에요. “보기 전용 링크”를 보내 가입한 뒤 요청하게 하세요.');
+    if(!d.exists)return tmMsg('아직 C4 스튜디오에 가입하지 않은 이메일이에요. 프로젝트 공유 링크를 보내 가입한 뒤 요청하게 하세요.');
     const info=d.data();await addMember(t,info.uid,{email,name:info.name});
     $('#tmEmail').value='';tmMsg(`✓ ${info.name||email} 님을 멤버로 추가했어요.`,true);
   }catch(e){tmMsg('추가하지 못했어요. '+authMsg(e))}
 }
 $('#tmBody').addEventListener('click',async ev=>{
   const b=ev.target.closest('button');if(!b)return;const t=curTeam();if(!t)return;const d=b.dataset;
-  if(d.tm==='copy'){try{await navigator.clipboard.writeText(teamLink(t));tmMsg('✓ 보기 전용 링크를 복사했어요.',true)}catch(e){$('#tmLink').select();tmMsg('복사하지 못했어요. 링크를 직접 선택해 복사하세요.')}}
-  if(d.tm==='regen')openModal({title:'새 링크를 만들까요?',body:'<p>지금 링크는 더 이상 열리지 않고, 그 링크로 보고 있던 사람도 볼 수 없게 돼요. 멤버에게는 영향이 없어요.</p>',ok:'새 링크 만들기',focus:'#mcancel',
-    onOk:()=>{T(t.id).update({viewKey:rnd(22)}).then(()=>tmMsg('✓ 새 링크를 만들었어요. 필요한 사람에게 다시 보내 주세요.',true)).catch(e=>tmMsg(authMsg(e)))}});
   if(d.tm==='edit')openModal({title:'팀 이름·설명',body:nameField(t.name,'팀 이름')+`<label class="fld"><span>설명 (선택)</span><textarea id="mdesc">${esc(t.desc||'')}</textarea></label>`,ok:'저장',focus:'#mname',
     onOk:()=>{const n=readName();if(!n)return false;const desc=$('#mdesc').value.trim();
       Promise.all([T(t.id).update({name:n,desc}),T(t.id).collection('public').doc('info').set({name:n,desc})]).then(()=>tmMsg('✓ 저장했어요.',true)).catch(e=>tmMsg(authMsg(e)))}});
@@ -1824,24 +1861,25 @@ async function deleteTeam(t){
 /* ---------- view-only link & join request ---------- */
 async function enterViewer(link){
   try{
-    await T(link.tid).collection('viewers').doc(fb.user.uid).set({key:link.key,at:Date.now()});
+    await T(link.tid).collection('projects').doc(link.pid).collection('viewers').doc(fb.user.uid).set({key:link.key,at:Date.now()});
   }catch(e){
     clearLink();
     if(fb.anon){try{await fb.auth.signOut()}catch(_){}}
-    showAuth('보기 전용 링크가 만료되었거나 올바르지 않아요. 팀장에게 새 링크를 받아 주세요.');return false;
+    showAuth('공유 링크가 만료되었거나 공유가 중지되었어요. 링크를 보낸 사람에게 새 링크를 받아 주세요.');return false;
   }
-  fb.tid=null;useTeam(link.tid,true);openProjects();
+  fb.tid=null;useTeam(link.tid,true,link.pid);
+  if(menu)closeMenu();hidePages();$('#home').hidden=true;openProject(link.pid);
   if(sessionStorage.getItem('c4join')&&!fb.anon){sessionStorage.removeItem('c4join');setTimeout(startJoin,300)}
   return true;
 }
 function startJoin(){
   if(!LINK&&!fb.viewer)return;
-  if(fb.anon||!fb.member){sessionStorage.setItem('c4join','1');showAuth(`“${teamName()||'이 팀'}” 팀에 가입을 요청하려면 로그인하거나 회원가입하세요. 가입 후 이 팀 화면으로 돌아와요.`,'signup');return}
+  if(fb.anon||!fb.member){sessionStorage.setItem('c4join','1');showAuth(`“${teamName()||'이 팀'}” 팀에 가입을 요청하려면 로그인하거나 회원가입하세요. 가입 후 공유받은 프로젝트로 돌아와요.`,'signup');return}
   if(!fb.user.emailVerified)return askVerify();
   openModal({title:`“${teamName()}” 팀에 가입 요청`,body:`<p>팀장이 승인하면 이 팀의 프로젝트를 함께 편집할 수 있어요.</p><label class="fld"><span>팀장에게 남길 말 (선택)</span><textarea id="jmsg" maxlength="300" placeholder="예: 결제팀 백엔드 개발자 홍길동입니다."></textarea></label><p id="merr" style="color:#d6345f;margin:0;min-height:1em;font-size:13px"></p>`,
     ok:'요청 보내기',focus:'#jmsg',onOk:()=>{
       const key=LINK?.key;$('#mok').disabled=true;
-      T(fb.tid).collection('requests').doc(fb.user.uid).set({uid:fb.user.uid,email:fb.email,name:fb.name,message:$('#jmsg').value.trim(),key,createdAt:Date.now()})
+      T(fb.tid).collection('requests').doc(fb.user.uid).set({uid:fb.user.uid,email:fb.email,name:fb.name,message:$('#jmsg').value.trim(),key,pid:LINK?.pid||null,createdAt:Date.now()})
         .then(()=>{$('#mok').disabled=false;closeModal();toastP('가입 요청을 보냈어요. 팀장이 승인하면 바로 편집할 수 있어요.')})
         .catch(e=>{$('#mok').disabled=false;$('#merr').textContent=e&&e.code==='permission-denied'?'요청을 보낼 수 없어요. 링크가 바뀌었거나 이미 멤버일 수 있어요.':authMsg(e)});
       return false;
