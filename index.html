@@ -1128,7 +1128,7 @@ let loadState='',slowT=0;
 function updEmpty(){
   const e=$('#empty');let h='';
   if(!PID)h=mode==='loading'||loadState==='projects'?`<b>프로젝트를 불러오는 중…</b>${loadState==='slow'?'<span>공유 저장소 응답이 늦어요. 잠시 후 다시 확인해 주세요.</span>':''}`:`<b>프로젝트를 열어 주세요</b><button class="btn primary" data-e="projects">프로젝트 목록</button>`;
-  else if(loadState==='loading'||loadState==='slow')h=`<b>다이어그램을 불러오는 중…</b>${loadState==='slow'?'<span>공유 저장소 응답이 늦어요. 연결되면 자동으로 나타납니다.</span>':''}`;
+  else if((loadState==='loading'||loadState==='slow')&&!S.diagrams.length)h=`<b>다이어그램을 불러오는 중…</b>${loadState==='slow'?'<span>공유 저장소 응답이 늦어요. 연결되면 자동으로 나타납니다.</span>':''}`;
   else if(!S.diagrams.length)h=`<b>이 프로젝트에는 다이어그램이 없어요</b>${ro?'':'<span>위쪽의 “+ 새 다이어그램”으로 추가하세요.</span>'}`;
   e.innerHTML=h;e.hidden=!h;
 }
@@ -1439,8 +1439,8 @@ function firebaseStore(fs){
   const meta=s=>({fromCache:!!s.metadata.fromCache,hasPendingWrites:!!s.metadata.hasPendingWrites});
   const P=id=>fs.collection('projects').doc(id),Dc=pid=>P(pid).collection('diagrams');
   return {
-    projects:(cb,err)=>fs.collection('projects').onSnapshot(s=>cb(docs(s),meta(s)),err),
-    diagrams:(pid,cb,err)=>Dc(pid).onSnapshot(s=>cb(docs(s),meta(s)),err),
+    projects:(cb,err)=>fs.collection('projects').onSnapshot({includeMetadataChanges:true},s=>cb(docs(s),meta(s)),err),
+    diagrams:(pid,cb,err)=>Dc(pid).onSnapshot({includeMetadataChanges:true},s=>cb(docs(s),meta(s)),err),
     setProject:(id,b)=>P(id).set(Object.assign({},b,{updatedBy:fb.email})),
     updProject:(id,b)=>P(id).update(Object.assign({},b,{updatedBy:fb.email})),
     delProject:id=>P(id).delete(),
