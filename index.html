@@ -372,7 +372,7 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
       <label class="fld"><span>이메일</span><input type="email" id="mEmail" autocomplete="off" required></label>
       <label class="fld"><span>이름 (선택)</span><input id="mName" autocomplete="off" maxlength="40"></label>
       <button class="btn primary" type="submit" id="mAdd">추가하고 초대 메일 보내기</button>
-      <p class="addnote">추가하면 팀원에게 <b>비밀번호 설정 링크가 담긴 초대 메일</b>이 자동으로 가요. 팀원은 링크에서 직접 비밀번호를 정한 뒤 로그인해요.</p>
+      <p class="addnote">추가하면 팀원에게 <b>비밀번호 설정 링크가 담긴 메일</b>이 자동으로 가요. Firebase 기본 메일이라 제목이 <b>‘비밀번호 재설정’</b>으로 보여요. 팀원은 그 링크에서 비밀번호를 정한 뒤 로그인하면 돼요.</p>
     </form>
     <p class="amsg" id="mMsg" aria-live="polite"></p>
     <div id="addResult"></div>
@@ -1552,7 +1552,7 @@ $('#addForm').addEventListener('submit',async ev=>{
     const who=esc(name||email);
     $('#addResult').innerHTML=`<div class="addres" role="status">
       <h3><i aria-hidden="true">✓</i>${sent?`${who} 님에게 초대 메일을 보냈어요`:`${who} 님을 추가했어요`}</h3>
-      ${sent?`<p><b>${esc(email)}</b>(으)로 비밀번호 설정 링크를 보냈어요. 팀원이 메일의 링크에서 비밀번호를 정한 뒤 <b>${esc(siteUrl())}</b> 에서 로그인하면 돼요.</p>
+      ${sent?`<p><b>${esc(email)}</b>(으)로 비밀번호 설정 링크를 보냈어요. 메일 제목은 <b>‘비밀번호 재설정’</b>으로 보이니, 팀원에게 <b>“C4 스튜디오에서 온 비밀번호 재설정 메일의 링크로 비밀번호를 정한 뒤 ${esc(siteUrl())} 에서 로그인하세요”</b>라고 알려 주세요.</p>
         ${existed?'<p>이미 계정이 있던 이메일이에요. 원래 비밀번호를 알면 메일과 상관없이 바로 로그인할 수 있어요.</p>':''}
         <p>메일이 안 보이면 스팸함을 확인하도록 알려 주세요. 링크가 만료됐거나 메일을 못 받았다면 아래 목록에서 “초대 메일 다시 보내기”를 누르세요.</p>`
       :`<p class="warn">계정은 만들었지만 초대 메일을 보내지 못했어요 (${esc(authMsg(sendErr))}). 잠시 후 아래 목록에서 “초대 메일 다시 보내기”를 눌러 주세요.</p>`}
