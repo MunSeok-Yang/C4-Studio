@@ -49,7 +49,19 @@ header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px
 .primary{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:700;padding:0 16px}
 .menu{position:fixed;z-index:30;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px #0a254040;padding:6px;min-width:250px}
 .menu button{display:flex;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;gap:10px;align-items:baseline}
-.menu button:hover{background:var(--field)}.menu b{font-size:12px;color:var(--pink);width:30px}
+.menu button:hover{background:var(--field)}
+.pdrop{width:min(340px,calc(100vw - 16px));padding:8px}
+.pdrop input{width:100%;border:1px solid var(--line);background:var(--field);border-radius:8px;padding:9px 12px;font-size:16px;min-height:42px;margin-bottom:6px}
+.pdl{max-height:min(320px,50vh);overflow:auto}
+.pdl button{display:grid;gap:1px;align-items:start;min-height:44px;grid-template-columns:1fr auto}
+.pdl button span{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdl button small{grid-column:1;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdl button em{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;color:var(--pink);font-weight:700}
+.pdl button mark{background:#ff5c8a33;color:inherit;border-radius:3px}
+.pdl button.act{background:var(--field);outline:2px solid var(--pink);outline-offset:-2px}
+.pdl p{margin:0;padding:14px 12px;color:var(--mute);font-size:13px}
+.pdf{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+.pdf button{color:var(--ink);font-weight:600}.menu b{font-size:12px;color:var(--pink);width:30px}
 </style>
 <style>
 .home{position:fixed;inset:0;z-index:35;overflow:auto;background:var(--bg);color:var(--ink)}
@@ -97,7 +109,7 @@ header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px
 </style>
 <div class="home" id="home" role="region" aria-label="C4 스튜디오 소개">
   <section class="hero">
-    <div class="hwrap hnav"><div class="brand"><i><b></b><b></b><b></b><b></b></i>C4 스튜디오</div><button class="btn" data-go="projects" style="background:transparent;color:#fff;border-color:#2a4c70;flex:none">프로젝트 목록</button></div>
+    <div class="hwrap hnav"><div class="brand"><i><b></b><b></b><b></b><b></b></i>C4 스튜디오</div><button class="btn" data-go="projects" style="background:transparent;color:#fff;border-color:#2a4c70;flex:none">프로젝트</button></div>
     <div class="hwrap hmain">
       <div>
         <h1>아키텍처를 C4 모델로,<br>지도처럼 그리세요</h1>
@@ -148,7 +160,7 @@ header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px
 <div class="app">
 <header>
   <button class="brand homeb" id="homeBtn" title="메인화면" aria-label="메인화면으로"><i><b></b><b></b><b></b><b></b></i>C4 스튜디오</button>
-  <button class="projb" id="projBtn" aria-label="프로젝트 목록 열기"><span><small>프로젝트</small><b id="projName">불러오는 중</b></span><em aria-hidden="true">▾</em></button>
+  <button class="projb" id="projBtn" aria-label="프로젝트 바꾸기" aria-haspopup="dialog"><span><small>프로젝트</small><b id="projName">불러오는 중</b></span><em aria-hidden="true">▾</em></button>
   <nav class="tabs" id="tabs" role="tablist"></nav>
   <div class="acts">
     <span class="sst" id="sst" aria-live="polite"></span>
@@ -235,10 +247,28 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
 @media(max-width:700px){.dlg{grid-template-columns:1fr}}
 </style>
 <style>
-.pp{background:var(--panel);border-radius:16px;width:min(720px,100%);max-height:90dvh;overflow:auto;padding:22px}
-.pph{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
-.pph .ptitle{font-size:22px;margin:0}
+.ppage{position:fixed;inset:0;z-index:36;overflow:auto;background:var(--bg);display:none}
+.ppage.on{display:block}
+.pbar{background:var(--sea);color:#fff}
+.pbar .hwrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;flex-wrap:wrap;padding-block:8px}
+.pbar .ib{border-color:#2a4c70}
+.psearch{flex:1 1 220px;position:relative}
+.psearch input{width:100%;border:1px solid var(--line);background:var(--panel);border-radius:8px;min-height:40px;padding:0 12px;font-size:16px}
+.popen mark{background:#ff5c8a33;color:inherit;border-radius:3px}
+.pbar .hwrap,.phead .hwrap{max-width:900px}
+@media(max-width:900px){.pbar .brand{font-size:16px;gap:8px}}
+.phead{background:var(--sea);color:#fff;padding-block:28px 34px}
+.phead h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 8px;font-weight:700}
+.phead p{margin:0;color:#cfe2f5;max-width:44em}
+.pbody{max-width:900px;margin:0 auto;padding:24px clamp(16px,4vw,40px) 56px}
+.ptools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ptools .sp{flex:1}
+.ptools label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);font-weight:600}
+.ptools select{border:1px solid var(--line);background:var(--panel);border-radius:8px;min-height:40px;padding:0 10px;font-size:15px}
+.pcount{font-size:13px;color:var(--mute);margin:18px 0 0}
+.prow{background:var(--panel)}
 .prow{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 0;margin-top:10px;flex-wrap:wrap}
+.popen:hover b{color:var(--pink)}
 .prow.cur{border-color:var(--pink)}
 .popen{flex:1 1 260px;border:0;background:none;text-align:left;padding:6px 14px;display:grid;gap:2px;min-height:44px}
 .popen b{font-size:16px}.popen span{color:var(--mute);font-size:13px;overflow-wrap:anywhere}.popen em{font-style:normal;font-size:12px;color:var(--mute)}
@@ -251,15 +281,18 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
 #pnote{color:#d6345f;font-size:13px;margin:8px 0 0;min-height:1em}
 #pmode{font-size:12px;color:var(--mute);margin:16px 0 0}
 </style>
-<div class="ov" id="pov" role="dialog" aria-modal="true" aria-labelledby="ptl">
-  <div class="pp">
-    <div class="pph"><p class="ptitle" id="ptl">프로젝트</p><button class="btn" id="pclose">닫기</button></div>
-    <div class="row"><button class="btn primary" id="pnew">+ 새 프로젝트</button><label class="btn file">JSON 가져오기<input type="file" id="pimp" accept=".json,application/json" hidden></label></div>
+<main class="ppage" id="pov" aria-labelledby="ptl">
+  <div class="pbar"><div class="hwrap"><button class="brand homeb" id="pHome" title="메인화면" aria-label="메인화면으로"><i><b></b><b></b><b></b><b></b></i>C4 스튜디오</button></div></div>
+  <div class="phead"><div class="hwrap" style="max-width:900px"><h1 id="ptl">프로젝트</h1><p>작업할 프로젝트를 고르거나 새로 만드세요. 프로젝트 하나에 L1~L3, 배포 다이어그램을 함께 담을 수 있어요.</p></div></div>
+  <div class="pbody">
+    <div class="ptools"><button class="btn primary" id="pnew">+ 새 프로젝트</button><label class="btn file" style="color:var(--ink);font-size:14px">JSON 가져오기<input type="file" id="pimp" accept=".json,application/json" hidden></label><span class="psearch"><input type="search" id="pq" placeholder="프로젝트 이름·설명 검색" aria-label="프로젝트 검색" autocomplete="off"></span>
+      <label for="psort">정렬<select id="psort"><option value="recent">최근 수정순</option><option value="name">이름순</option></select></label></div>
     <p id="pnote" aria-live="polite"></p>
+    <p class="pcount" id="pcount"></p>
     <div id="plist"></div>
     <p id="pmode"></p>
   </div>
-</div>
+</main>
 <style>
 .md{background:var(--panel);border-radius:16px;width:min(440px,100%);padding:22px}
 .md p{margin:0 0 16px;color:var(--mute)}
@@ -1091,25 +1124,66 @@ function fmtTime(t){if(!t)return '';try{return new Date(t).toLocaleString('ko-KR
 function legacyDiagrams(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null');return o&&Array.isArray(o.diagrams)&&o.diagrams.length&&!prefs.legacyDone?o.diagrams:null}catch(e){return null}}
 function renderProjects(){
   const can=!ro;
-  $('#pclose').hidden=!PID;$('#pnew').disabled=!can;$('#pimp').disabled=!can;
+  $('#pnew').disabled=!can;$('#pimp').disabled=!can;
+  const sort=prefs.psort==='name'?'name':'recent';$('#psort').value=sort;
+  const q=$('#pq').value.trim(),ql=q.toLowerCase();
+  const list=[...PROJECTS].filter(p=>!ql||p.name.toLowerCase().includes(ql)||(p.desc||'').toLowerCase().includes(ql)).sort(sort==='name'?(a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}):(a,b)=>(b.updated||0)-(a.updated||0));
+  $('#pcount').textContent=!PROJECTS.length?'':q?`프로젝트 ${PROJECTS.length}개 중 ${list.length}개`:`프로젝트 ${PROJECTS.length}개`;
   const leg=legacyDiagrams();
   let h='';
   if(!projLoaded&&!PROJECTS.length)h=`<div class="pempty">프로젝트를 불러오는 중…</div>`;
   else if(!PROJECTS.length)h=`<div class="pempty"><b style="color:var(--ink);font-size:16px">아직 프로젝트가 없어요</b><p>새 프로젝트를 만들거나 예시 프로젝트로 시작해 보세요.</p><div class="row"><button class="btn primary" data-pa="new">새 프로젝트</button><button class="btn" data-pa="sample">예시 프로젝트로 시작</button>${leg?'<button class="btn" data-pa="legacy">이 브라우저의 기존 다이어그램 가져오기</button>':''}</div></div>`;
   else{
-    h=PROJECTS.map(p=>`<div class="prow${p.id===PID?' cur':''}"><button class="popen" data-open="${esc(p.id)}"><b>${esc(p.name)}${p.id===PID?'<i>열려 있음</i>':''}</b>${p.desc?`<span>${esc(p.desc)}</span>`:''}<em>${esc(fmtTime(p.updated))} 수정</em></button>
+    h=list.map(p=>`<div class="prow${p.id===PID?' cur':''}"><button class="popen" data-open="${esc(p.id)}"><b>${hl(p.name,q)}${p.id===PID?'<i>열려 있음</i>':''}</b>${p.desc?`<span>${hl(p.desc,q)}</span>`:''}<em>${esc(fmtTime(p.updated))} 수정</em></button>
       <div class="pacts"><button class="btn sm" data-pr="${esc(p.id)}"${can?'':' disabled'}>이름·설명</button><button class="btn sm" data-pd="${esc(p.id)}"${can?'':' disabled'}>복제</button><button class="btn sm" data-pb="${esc(p.id)}">JSON 백업</button><button class="btn sm danger" data-px="${esc(p.id)}"${can?'':' disabled'}>삭제</button></div></div>`).join('');
+    if(!list.length)h=`<div class="pempty">“${esc(q)}”와(과) 일치하는 프로젝트가 없어요.</div>`;
     if(leg&&can)h+=`<div class="pempty"><div class="row"><button class="btn" data-pa="legacy">이 브라우저의 기존 다이어그램을 새 프로젝트로 가져오기</button></div></div>`;
   }
   $('#plist').innerHTML=h;
   $('#pmode').textContent=mode==='shared'?'팀 공유 저장소에 저장됩니다. 이 페이지를 공유받은 사람은 같은 프로젝트를 보고, 편집 권한이 있으면 함께 고칠 수 있어요. 같은 다이어그램을 동시에 고치면 마지막에 저장한 내용이 남습니다.':
     mode==='local'?'공유 저장소에 연결되지 않아 이 브라우저에만 저장하고 있어요. 다른 기기로 옮기려면 JSON 백업을 쓰세요.':'';
 }
-function openProjects(note){if(menu)closeMenu();$('#pnote').textContent=note||'';$('#pov').classList.add('on');renderProjects();setTimeout(()=>($('#pclose').hidden?$('#pnew'):$('#pclose')).focus(),0)}
+function openProjects(note){if(menu)closeMenu();$('#home').hidden=true;$('#pnote').textContent=note||'';$('#pq').value='';$('#pov').classList.add('on');$('#pov').scrollTop=0;renderProjects();flush();setTimeout(()=>$('#pnew').focus({preventScroll:true}),0)}
 function closeProjects(force){if(!PID&&!force)return;$('#pov').classList.remove('on')}
-$('#projBtn').onclick=()=>openProjects();
-$('#pclose').onclick=()=>closeProjects();
-$('#pov').addEventListener('mousedown',ev=>{if(ev.target.id==='pov')closeProjects()});
+/* project switcher dropdown */
+function hl(t,q){if(!q)return esc(t);const i=t.toLowerCase().indexOf(q.toLowerCase());if(i<0)return esc(t);return esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+q.length))+'</mark>'+esc(t.slice(i+q.length))}
+function openSwitcher(btn){
+  if(menu)return closeMenu();
+  menu=document.createElement('div');menu.className='menu pdrop';menu.setAttribute('role','dialog');menu.setAttribute('aria-label','프로젝트 바꾸기');
+  menu.innerHTML=`<input type="search" placeholder="프로젝트 검색" aria-label="프로젝트 검색" autocomplete="off"><div class="pdl" role="listbox" aria-label="프로젝트"></div>
+    <div class="pdf">${ro?'':'<button data-pdx="new">+ 새 프로젝트</button>'}<button data-pdx="all">모든 프로젝트 관리</button></div>`;
+  const r=btn.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(r.left,innerWidth-348))+'px';menu.style.top=r.bottom+6+'px';
+  document.body.append(menu);
+  const inp=menu.querySelector('input'),box=menu.querySelector('.pdl');let act=0,items=[];
+  const sorted=()=>[...PROJECTS].sort(prefs.psort==='name'?(a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}):(a,b)=>(b.updated||0)-(a.updated||0));
+  const paint=()=>{
+    const q=inp.value.trim().toLowerCase();
+    items=sorted().filter(p=>!q||p.name.toLowerCase().includes(q)||(p.desc||'').toLowerCase().includes(q));
+    act=Math.min(act,Math.max(0,items.length-1));
+    box.innerHTML=items.length?items.map((p,i)=>`<button role="option" data-sw="${esc(p.id)}" aria-selected="${p.id===PID}" class="${i===act?'act':''}"><span>${hl(p.name,inp.value.trim())}</span><small>${p.desc?hl(p.desc,inp.value.trim())+' · ':''}${esc(fmtTime(p.updated))} 수정</small>${p.id===PID?'<em aria-hidden="true">✓</em>':''}</button>`).join(''):
+      `<p>${PROJECTS.length?'“'+esc(inp.value.trim())+'”와(과) 일치하는 프로젝트가 없어요.':'아직 프로젝트가 없어요.'}</p>`;
+    box.querySelector('.act')?.scrollIntoView({block:'nearest'});
+  };
+  const pick=id=>{closeMenu();if(id&&id!==PID)openProject(id)};
+  inp.addEventListener('input',()=>{act=0;paint()});
+  inp.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'){e.preventDefault();act=Math.min(items.length-1,act+1);paint()}
+    else if(e.key==='ArrowUp'){e.preventDefault();act=Math.max(0,act-1);paint()}
+    else if(e.key==='Enter'){e.preventDefault();if(items[act])pick(items[act].id)}
+    else if(e.key==='Escape'){e.preventDefault();closeMenu();btn.focus()}
+  });
+  menu.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.sw)return pick(b.dataset.sw);
+    if(b.dataset.pdx==='new'){closeMenu();return askNewProject()}
+    if(b.dataset.pdx==='all'){closeMenu();return openProjects()}});
+  act=Math.max(0,sorted().findIndex(p=>p.id===PID));
+  paint();inp.focus();
+}
+$('#projBtn').onclick=ev=>{ev.stopPropagation();if(!PID||!PROJECTS.length)return openProjects();openSwitcher(ev.currentTarget)};
+$('#pq').addEventListener('input',()=>renderProjects());
+$('#pq').addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.value){e.stopPropagation();e.target.value='';renderProjects()}});
+$('#psort').onchange=e=>{prefs.psort=e.target.value;savePrefs();renderProjects()};
+$('#pHome').onclick=()=>showHome();
 const pnote=t=>{$('#pnote').textContent=t};
 function uniqueName(n){let x=n,i=2;while(PROJECTS.some(p=>p.name===x))x=`${n} ${i++}`;return x}
 async function createProject(name,desc,diagrams){
@@ -1119,7 +1193,7 @@ async function createProject(name,desc,diagrams){
     await w(()=>store.setProject(pid,{name,desc:desc||'',created:now,updated:now}));
     for(let i=0;i<diagrams.length;i++){const d=diagrams[i];await w(()=>store.setDiagram(pid,d.id,JSON.parse(body(d,i))))}
     pnote('');openProject(pid);
-  }catch(e){const c=e&&e.code;pnote(c==='invalid_argument'?'이 페이지에서 편집 권한이 없어 프로젝트를 만들 수 없어요.':c==='quota_exceeded'?'저장 공간이 가득 차서 만들지 못했어요.':'프로젝트를 만들지 못했어요. 잠시 후 다시 시도해 주세요.');if(c==='invalid_argument')setRO(true)}
+  }catch(e){const c=e&&e.code;setStatus('error','프로젝트를 만들지 못했어요');pnote(c==='invalid_argument'?'이 페이지에서 편집 권한이 없어 프로젝트를 만들 수 없어요.':c==='quota_exceeded'?'저장 공간이 가득 차서 만들지 못했어요.':'프로젝트를 만들지 못했어요. 잠시 후 다시 시도해 주세요.');if(c==='invalid_argument')setRO(true)}
 }
 const blankDiagram=name=>({id:uid('d'),type:'context',name:'시스템 컨텍스트',title:name+' — 시스템 컨텍스트',desc:'',nodes:[],edges:[]});
 async function projectDiagrams(pid){
@@ -1207,15 +1281,11 @@ function renderHome(){
     ['배포','배포','컨테이너가 어떤 서버·클러스터·리전에 몇 개씩 올라가는지 보여 줘요.','운영·인프라 담당자']];
   $('#hLevels').innerHTML=info.map((x,i)=>`<article class="lv"><div class="th">${miniSvg(ds[i],x[1]+' 다이어그램 예시')}</div><div class="tx"><small>${x[0]}</small><h3>${x[1]}</h3><p>${x[2]}</p><p style="margin-top:8px"><b>주로 보는 사람</b> · ${x[3]}</p></div></article>`).join('');
 }
-function showHome(){if(menu)closeMenu();renderHome();$('#home').hidden=false;$('#home').scrollTop=0;flush()}
-function startApp(toProjects){
-  $('#home').hidden=true;
-  if(toProjects||!PID){if(projLoaded||toProjects)openProjects()}
-  else{req();requestAnimationFrame(fit)}
-}
+function showHome(){if(menu)closeMenu();$('#pov').classList.remove('on');renderHome();$('#home').hidden=false;$('#home').scrollTop=0;flush()}
+function startApp(){openProjects()}
 $('#home').addEventListener('click',ev=>{const g=ev.target.closest('[data-go]')?.dataset.go;if(!g)return;
   if(g==='learn')return $('#learn').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
-  startApp(g==='projects')});
+  startApp()});
 $('#homeBtn').onclick=showHome;
 
 /* ---------- boot ---------- */
