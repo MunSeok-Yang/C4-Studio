@@ -229,6 +229,11 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
 .btn.primary{background:var(--pink);border-color:var(--pink);color:#fff}.btn:disabled{opacity:.4;cursor:default}
 .btn.primary-danger{background:#d6345f;border-color:#d6345f;color:#fff}
 .btn.danger{color:#d6345f;border-color:#f3b6c6}
+.algn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 14px}
+.algn button{border:1px solid var(--line);background:var(--field);border-radius:8px;min-height:52px;display:grid;place-items:center;gap:2px;font-size:11px;color:var(--mute);padding:4px}
+.algn button:hover:not(:disabled){border-color:var(--pink);color:var(--ink)}.algn button:disabled{opacity:.35;cursor:default}
+.algn svg{width:22px;height:22px;color:var(--ink)}
+.psub{font-size:12px;color:var(--mute);font-weight:600;margin:0 0 6px}
 .kind{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:var(--sea);color:#fff;margin-bottom:12px}
 .ptitle{font-size:17px;font-weight:700;margin:0 0 4px}
 @media(max-width:900px){
@@ -570,7 +575,12 @@ function showBanner(){const b=$('#banner');
   b.textContent=t;b.hidden=!t}
 function snapshot(){return JSON.stringify({diagrams:S.diagrams,cur:S.cur})}
 function pushUndo(){undoS.push(snapshot());if(undoS.length>120)undoS.shift();redoS.length=0;updUndo()}
-function restore(str){const o=JSON.parse(str);S.diagrams=o.diagrams;S.cur=Math.max(0,Math.min(o.cur,S.diagrams.length-1));sel=null;renderAll()}
+function restore(str){const o=JSON.parse(str),keepCur=D()?.id;S.diagrams=o.diagrams;S.cur=Math.max(0,Math.min(o.cur,S.diagrams.length-1));
+  // keep the selection when the same elements still exist (e.g. undoing an alignment)
+  if(D()?.id!==keepCur)sel=null;
+  else if(sel?.t==='m'){const ids=sel.ids.filter(id=>byId(id));sel=ids.length>1?{t:'m',ids}:ids.length?{t:'n',id:ids[0]}:null}
+  else if(sel&&!(sel.t==='n'?byId(sel.id):edgeById(sel.id)))sel=null;
+  renderAll()}
 function undo(){if(!undoS.length||ro)return;redoS.push(snapshot());restore(undoS.pop());updUndo();save()}
 function redo(){if(!redoS.length||ro)return;undoS.push(snapshot());restore(redoS.pop());updUndo();save()}
 function updUndo(){$('#undo').disabled=!undoS.length||ro;$('#redo').disabled=!redoS.length||ro}
@@ -729,6 +739,10 @@ function draw(){raf=0;
     [[n.x+n.w/2,n.y-o],[n.x+n.w+o,n.y+n.h/2],[n.x+n.w/2,n.y+n.h+o],[n.x-o,n.y+n.h/2]].forEach(p=>s+=`<circle data-h="1" cx="${p[0]}" cy="${p[1]}" r="${hr}" fill="#fff" stroke="${PINK}" stroke-width="${2/k}" style="cursor:crosshair"/>`);
     s+=`<rect data-r="1" x="${n.x+n.w-5/k}" y="${n.y+n.h-5/k}" width="${10/k}" height="${10/k}" fill="${PINK}" style="cursor:nwse-resize"/>`;
   }}}
+  if(sel&&sel.t==='m'){const k=view.k,ns=sel.ids.map(byId).filter(Boolean);
+    for(const n of ns)s+=`<rect x="${n.x-4/k}" y="${n.y-4/k}" width="${n.w+8/k}" height="${n.h+8/k}" fill="none" stroke="${PINK}" stroke-width="${2/k}" pointer-events="none"/>`;
+    if(ns.length){const L=Math.min(...ns.map(n=>n.x)),T=Math.min(...ns.map(n=>n.y)),Rr=Math.max(...ns.map(n=>n.x+n.w)),B=Math.max(...ns.map(n=>n.y+n.h)),g=12/k;
+      s+=`<rect x="${L-g}" y="${T-g}" width="${Rr-L+g*2}" height="${B-T+g*2}" fill="none" stroke="${PINK}" stroke-width="${1/k}" stroke-dasharray="${6/k} ${4/k}" pointer-events="none"/>`}}
   if(drag&&drag.m==='connect'&&drag.cur){const n=byId(drag.id),c=ctr(n);
     s+=`<path d="M${c.x},${c.y} L${drag.cur.x},${drag.cur.y}" stroke="${PINK}" stroke-width="${2/view.k}" stroke-dasharray="6 4" marker-end="url(#arS)" pointer-events="none"/>`;
     if(drag.over){const t=byId(drag.over);s+=`<rect x="${t.x-3}" y="${t.y-3}" width="${t.w+6}" height="${t.h+6}" fill="none" stroke="${PINK}" stroke-width="${3/view.k}" pointer-events="none"/>`}}
@@ -772,7 +786,27 @@ function renderProps(){
   renderPropsInner(p,d);
   if(ro)p.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=true);
 }
+const AL_ICONS={
+  left:'<path d="M4 3v18" stroke="currentColor" stroke-width="2"/><rect x="6" y="6" width="13" height="4" rx="1" fill="currentColor"/><rect x="6" y="14" width="8" height="4" rx="1" fill="currentColor"/>',
+  hc:'<path d="M12 3v18" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/><rect x="5" y="6" width="14" height="4" rx="1" fill="currentColor"/><rect x="8" y="14" width="8" height="4" rx="1" fill="currentColor"/>',
+  right:'<path d="M20 3v18" stroke="currentColor" stroke-width="2"/><rect x="5" y="6" width="13" height="4" rx="1" fill="currentColor"/><rect x="10" y="14" width="8" height="4" rx="1" fill="currentColor"/>',
+  top:'<path d="M3 4h18" stroke="currentColor" stroke-width="2"/><rect x="6" y="6" width="4" height="13" rx="1" fill="currentColor"/><rect x="14" y="6" width="4" height="8" rx="1" fill="currentColor"/>',
+  vc:'<path d="M3 12h18" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="8" width="4" height="8" rx="1" fill="currentColor"/>',
+  bottom:'<path d="M3 20h18" stroke="currentColor" stroke-width="2"/><rect x="6" y="5" width="4" height="13" rx="1" fill="currentColor"/><rect x="14" y="10" width="4" height="8" rx="1" fill="currentColor"/>',
+  dh:'<rect x="2" y="7" width="4" height="10" rx="1" fill="currentColor"/><rect x="10" y="7" width="4" height="10" rx="1" fill="currentColor"/><rect x="18" y="7" width="4" height="10" rx="1" fill="currentColor"/>',
+  dv:'<rect x="7" y="2" width="10" height="4" rx="1" fill="currentColor"/><rect x="7" y="10" width="10" height="4" rx="1" fill="currentColor"/><rect x="7" y="18" width="10" height="4" rx="1" fill="currentColor"/>'};
+const alBtn=(k,label,dis)=>`<button data-al="${k}" title="${label}"${dis?' disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true">${AL_ICONS[k]}</svg>${label}</button>`;
 function renderPropsInner(p,d){
+  if(sel&&sel.t==='m'){const ns=sel.ids.map(byId).filter(Boolean);
+    if(ns.length<2){sel=ns.length?{t:'n',id:ns[0].id}:null;return renderPropsInner(p,d)}
+    const few=ns.length<3;
+    p.innerHTML=`<span class="kind">요소 ${ns.length}개 선택</span>
+      <p class="psub">맞춤</p><div class="algn">${alBtn('left','왼쪽')}${alBtn('hc','가로 가운데')}${alBtn('right','오른쪽')}${alBtn('top','위쪽')}${alBtn('vc','세로 가운데')}${alBtn('bottom','아래쪽')}</div>
+      <p class="psub">간격 균등${few?' (3개 이상 선택)':''}</p><div class="algn" style="grid-template-columns:repeat(2,minmax(0,1fr))">${alBtn('dh','가로 간격',few)}${alBtn('dv','세로 간격',few)}</div>
+      <p style="font-size:12px;color:var(--mute);margin:0 0 12px">Shift+클릭으로 요소를 더하거나 뺄 수 있어요. 선택한 요소 중 하나를 끌면 함께 움직여요.</p>
+      <div class="row"><button class="btn" data-a="dup">복제</button><button class="btn danger" data-a="del">선택한 요소 삭제</button></div>`;
+    return;
+  }
   if(sel&&sel.t==='n'){const n=byId(sel.id);if(!n){sel=null;return renderProps()}
     const K=KINDS[n.kind];let h=`<span class="kind">${K.label}</span>`;
     if(!K.group)h+=SEL('종류','kind',n.kind,Object.keys(KINDS).filter(k=>!KINDS[k].group).map(k=>[k,KINDS[k].label]));
@@ -799,7 +833,8 @@ function renderPropsInner(p,d){
     `<div class="row"><button class="btn" data-a="renD">이름 바꾸기</button><button class="btn" data-a="dupD">복제</button><button class="btn danger" data-a="delD">다이어그램 삭제</button></div>`;
 }
 function setHint(){
-  $('#hint').textContent=sel?.t==='n'?'가장자리 점을 끌어 다른 요소에 놓으면 관계 생성 · 오른쪽 아래 모서리로 크기 조절 · Delete 삭제':
+  $('#hint').textContent=sel?.t==='m'?'Shift+클릭으로 선택 추가·제외 · 끌어서 함께 이동 · 오른쪽 패널에서 맞춤·간격':
+    sel?.t==='n'?'Shift+클릭으로 여러 개 선택 · 가장자리 점을 끌어 관계 생성 · 모서리로 크기 조절 · Delete 삭제':
     sel?.t==='e'?'관계 라벨을 끌면 선이 휘어집니다 · Delete 삭제':
     '빈 곳을 끌어 이동 · 휠로 스크롤, Ctrl+휠로 확대 · 왼쪽 요소를 끌어다 놓으세요';
 }
@@ -851,22 +886,54 @@ function addNode(kind,x,y){
   setTimeout(()=>{const i=document.querySelector('[data-f=name]');if(i){i.focus();i.select()}},0);
 }
 function inside(c,g){return c!==g&&c.x>=g.x&&c.y>=g.y&&c.x+c.w<=g.x+g.w&&c.y+c.h<=g.y+g.h}
+/* selection: {t:'n',id} one element · {t:'m',ids} several (Shift+click) · {t:'e',id} a relationship */
+const selIds=()=>sel?.t==='n'?[sel.id]:sel?.t==='m'?sel.ids:[];
+function withKids(ids){ // selected nodes plus everything inside selected boundaries/deployment nodes, once each
+  const d=D(),seen=new Set(),out=[];
+  for(const id of ids){const n=byId(id);if(!n)continue;
+    for(const c of [n,...(KINDS[n.kind].group?d.nodes.filter(c=>inside(c,n)):[])])if(!seen.has(c.id)){seen.add(c.id);out.push(c)}}
+  return out;
+}
+function toggleSel(id){
+  const ids=selIds().slice(),i=ids.indexOf(id);
+  if(i>=0)ids.splice(i,1);else ids.push(id);
+  select(!ids.length?null:ids.length===1?{t:'n',id:ids[0]}:{t:'m',ids});
+}
+function align(k){
+  const ns=selIds().map(byId).filter(Boolean);if(ns.length<2||ro)return;
+  if((k==='dh'||k==='dv')&&ns.length<3)return;
+  pushUndo();
+  const chosen=new Set(ns.map(n=>n.id));
+  const kids=new Map(ns.map(n=>[n.id,KINDS[n.kind].group?D().nodes.filter(c=>inside(c,n)&&!chosen.has(c.id)):[]]));
+  const move=(n,tx,ty)=>{const dx=Math.round(tx-n.x),dy=Math.round(ty-n.y);if(!dx&&!dy)return;for(const c of [n,...kids.get(n.id)]){c.x+=dx;c.y+=dy}};
+  const L=Math.min(...ns.map(n=>n.x)),Rr=Math.max(...ns.map(n=>n.x+n.w)),T=Math.min(...ns.map(n=>n.y)),B=Math.max(...ns.map(n=>n.y+n.h));
+  if(k==='left')ns.forEach(n=>move(n,L,n.y));
+  if(k==='hc')ns.forEach(n=>move(n,(L+Rr)/2-n.w/2,n.y));
+  if(k==='right')ns.forEach(n=>move(n,Rr-n.w,n.y));
+  if(k==='top')ns.forEach(n=>move(n,n.x,T));
+  if(k==='vc')ns.forEach(n=>move(n,n.x,(T+B)/2-n.h/2));
+  if(k==='bottom')ns.forEach(n=>move(n,n.x,B-n.h));
+  if(k==='dh'){const o=[...ns].sort((a,b)=>(a.x+a.w/2)-(b.x+b.w/2)),gap=((Rr-L)-o.reduce((t,n)=>t+n.w,0))/(o.length-1);let x=L;for(const n of o){move(n,x,n.y);x+=n.w+gap}}
+  if(k==='dv'){const o=[...ns].sort((a,b)=>(a.y+a.h/2)-(b.y+b.h/2)),gap=((B-T)-o.reduce((t,n)=>t+n.h,0))/(o.length-1);let y=T;for(const n of o){move(n,n.x,y);y+=n.h+gap}}
+  save();req();
+}
 function copySel(){
-  if(sel?.t!=='n')return;const n=byId(sel.id);if(!n)return;
-  const set=[n,...D().nodes.filter(c=>KINDS[n.kind].group&&inside(c,n))];const ids=new Set(set.map(x=>x.id));
-  clip={nodes:JSON.parse(JSON.stringify(set)),edges:JSON.parse(JSON.stringify(D().edges.filter(e=>ids.has(e.from)&&ids.has(e.to))))};
+  const ids=selIds();if(!ids.length)return;
+  const set=withKids(ids),keep=new Set(set.map(x=>x.id));
+  clip={nodes:JSON.parse(JSON.stringify(set)),edges:JSON.parse(JSON.stringify(D().edges.filter(e=>keep.has(e.from)&&keep.has(e.to)))),roots:ids.slice()};
 }
 function paste(){
   if(!clip||!D()||ro)return;pushUndo();const map={};const d=D();
   const ns=clip.nodes.map(n=>{const m=Object.assign({},n,{id:uid('n'),x:n.x+30,y:n.y+30});map[n.id]=m.id;return m});
   ns.forEach(m=>KINDS[m.kind].group?d.nodes.unshift(m):d.nodes.push(m));
   clip.edges.forEach(e=>d.edges.push(Object.assign({},e,{id:uid('e'),from:map[e.from],to:map[e.to]})));
-  clip={nodes:ns.map(n=>({...n})),edges:clip.edges.map(e=>({...e,from:map[e.from],to:map[e.to]}))};
-  save();select({t:'n',id:ns[0].id});
+  const roots=(clip.roots||[clip.nodes[0].id]).map(id=>map[id]).filter(Boolean);
+  clip={nodes:ns.map(n=>({...n})),edges:clip.edges.map(e=>({...e,from:map[e.from],to:map[e.to]})),roots};
+  save();select(roots.length>1?{t:'m',ids:roots}:{t:'n',id:roots[0]||ns[0].id});
 }
 function delSel(){
   if(!sel||ro)return;pushUndo();const d=D();
-  if(sel.t==='n'){d.nodes=d.nodes.filter(n=>n.id!==sel.id);d.edges=d.edges.filter(e=>e.from!==sel.id&&e.to!==sel.id)}
+  if(sel.t==='n'||sel.t==='m'){const ids=new Set(selIds());d.nodes=d.nodes.filter(n=>!ids.has(n.id));d.edges=d.edges.filter(e=>!ids.has(e.from)&&!ids.has(e.to))}
   else d.edges=d.edges.filter(e=>e.id!==sel.id);
   save();select(null);
 }
@@ -888,10 +955,13 @@ cv.addEventListener('pointerdown',ev=>{
   const eg=t.closest('[data-eid]');
   if(eg){const id=eg.dataset.eid;if(sel?.t!=='e'||sel.id!==id)select({t:'e',id});drag={m:'bend',id,p,moved:false};return}
   const ng=t.closest('[data-id]');
+  if(ng&&ev.shiftKey){toggleSel(ng.dataset.id);return}
+  if(ng&&sel?.t==='m'&&sel.ids.includes(ng.dataset.id)){const n=byId(ng.dataset.id);
+    drag={m:'mmove',p,ref:[n.x,n.y],items:withKids(sel.ids).map(c=>[c,c.x,c.y]),moved:false};return}
   if(ng){const n=byId(ng.dataset.id);if(sel?.t!=='n'||sel.id!==n.id)select({t:'n',id:n.id});
     const kids=KINDS[n.kind].group?D().nodes.filter(c=>inside(c,n)).map(c=>[c,c.x,c.y]):[];
     drag={m:'move',id:n.id,p,x:n.x,y:n.y,kids,moved:false};return}
-  if(sel)select(null);
+  if(sel&&!ev.shiftKey)select(null);
   drag={m:'pan',sx:ev.clientX,sy:ev.clientY,vx:view.x,vy:view.y};cv.classList.add('panning');
 });
 cv.addEventListener('pointermove',ev=>{
@@ -901,6 +971,7 @@ cv.addEventListener('pointermove',ev=>{
   const dx=p.x-drag.p.x,dy=p.y-drag.p.y;
   if(!drag.moved){if(Math.hypot(dx,dy)*view.k<3)return;pushUndo();drag.moved=true}
   if(drag.m==='move'){const n=byId(drag.id);const nx=snap(drag.x+dx),ny=snap(drag.y+dy),ddx=nx-drag.x,ddy=ny-drag.y;n.x=nx;n.y=ny;for(const [c,x,y] of drag.kids){c.x=x+ddx;c.y=y+ddy}}
+  else if(drag.m==='mmove'){const nx=snap(drag.ref[0]+dx),ny=snap(drag.ref[1]+dy),ddx=nx-drag.ref[0],ddy=ny-drag.ref[1];for(const [c,x,y] of drag.items){c.x=x+ddx;c.y=y+ddy}}
   else if(drag.m==='resize'){const n=byId(drag.id);n.w=Math.max(120,snap(drag.w+dx));n.h=Math.max(80,snap(drag.h+dy))}
   else if(drag.m==='bend'){const e=edgeById(drag.id);const g=edgeGeom(e,D(),autoOffsets(D()));if(g){const off=(p.x-g.base.x)*g.nx+(p.y-g.base.y)*g.ny;e.bend=Math.round(off*2-g.auto)}}
   req();
@@ -1009,6 +1080,7 @@ props.addEventListener('input',ev=>{
 });
 props.addEventListener('change',ev=>{if(ev.target.tagName==='SELECT')ev.target.blur()});
 props.addEventListener('click',ev=>{
+  const al=ev.target.closest('[data-al]')?.dataset.al;if(al)return align(al);
   const a=ev.target.closest('[data-a]')?.dataset.a;if(!a)return;const d=D();
   if(a==='del')delSel();
   if(a==='dup'){copySel();paste()}
@@ -1039,9 +1111,9 @@ document.addEventListener('keydown',ev=>{
   if(mod&&ev.key.toLowerCase()==='v'){paste();return}
   if(mod&&ev.key.toLowerCase()==='d'){ev.preventDefault();copySel();paste();return}
   if(ro||!D())return;
-  if(sel?.t==='n'&&ev.key.startsWith('Arrow')){ev.preventDefault();pushUndo();const n=byId(sel.id),st=ev.shiftKey?50:GRID;
+  if((sel?.t==='n'||sel?.t==='m')&&ev.key.startsWith('Arrow')){ev.preventDefault();pushUndo();const st=ev.shiftKey?50:GRID;
     const dx={ArrowLeft:-st,ArrowRight:st}[ev.key]||0,dy={ArrowUp:-st,ArrowDown:st}[ev.key]||0;
-    const kids=KINDS[n.kind].group?D().nodes.filter(c=>inside(c,n)):[];[n,...kids].forEach(c=>{c.x+=dx;c.y+=dy});save();req()}
+    withKids(selIds()).forEach(c=>{c.x+=dx;c.y+=dy});save();req()}
 });
 document.addEventListener('keyup',ev=>{if(ev.key===' ')space=false});
 
@@ -1208,7 +1280,8 @@ function onDiagrams(list,meta){
   let ci=out.findIndex(d=>d.id===(firstD?prefs.cur[PID]:curId));
   if(ci<0)ci=Math.min(S.cur,Math.max(0,out.length-1));
   const switched=out[ci]?.id!==curId;S.cur=Math.max(0,ci);
-  if(curChanged&&sel&&!(sel.t==='n'?byId(sel.id):edgeById(sel.id)))sel=null;
+  if(curChanged&&sel?.t==='m'){const ids=sel.ids.filter(id=>byId(id));sel=ids.length>1?{t:'m',ids}:ids.length?{t:'n',id:ids[0]}:null}
+  else if(curChanged&&sel&&!(sel.t==='n'?byId(sel.id):edgeById(sel.id)))sel=null;
   if(switched)sel=null;
   if(oldNames!==out.map(d=>d.type+d.name).join('|')||switched){renderTabs();renderPal()}
   if(!props.contains(document.activeElement))renderProps();
