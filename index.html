@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C4 스튜디오</title>
+<meta name="claude:search" content="C4 모델 아키텍처 다이어그램 편집기. 웹 브라우저, 모바일 앱, 파일 시스템 같은 컨테이너 모양을 지원합니다. 시스템 컨텍스트, 컨테이너, 컴포넌트, 배포 다이어그램을 드래그앤드롭으로 그리고 관계선을 연결한 뒤 PNG나 SVG로 내보냅니다. Structurizr나 draw.io와 비슷한 캔버스형 아키텍처 다이어그램 도구입니다.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef2f6,#08182b);--panel:light-dark(#ffffff,#0f2338);--line:light-dark(#d6dde6,#1f3a57);--ink:light-dark(#0a2540,#e8f1fb);--mute:light-dark(#5a6b80,#93a9c2);--sea:#0a2540;--sky:#8fd3ff;--pink:#ff5c8a;--paper:light-dark(#fbfcfe,#e4e9ef);--field:light-dark(#f4f7fa,#0a1b2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Hanken Grotesk",Pretendard,system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-rows:auto 1fr;height:100dvh}
+header{background:var(--sea);color:#fff;display:flex;align-items:center;gap:14px;padding:8px 14px;min-height:58px}
+.brand{font-weight:700;font-size:18px;letter-spacing:-.01em;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.brand i{width:22px;height:22px;display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.brand i b{background:var(--sky);border-radius:2px}.brand i b:nth-child(4){background:var(--pink)}
+.tabs{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none;align-items:center}
+.tab{flex:none;border:0;background:transparent;color:#bcd3ea;padding:0 4px 0 0;border-radius:8px;display:flex;align-items:center;min-height:40px}
+.tab .tl{border:0;background:none;color:inherit;display:flex;gap:7px;align-items:center;padding:7px 6px 7px 12px;min-height:40px;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab .tx{border:0;background:none;color:inherit;width:30px;height:30px;border-radius:6px;display:none;place-items:center;font-size:15px;opacity:.7}
+.tab .tx:hover{opacity:1;background:#0a25401a}.tab .tx.del:hover{color:#d6345f}
+.tab[aria-selected=true] .tx,.tab:hover .tx{display:grid}
+.tab:not([aria-selected=true]):hover{background:#ffffff14}
+.tab small{font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;background:#16395e;color:var(--sky)}
+.tab[aria-selected=true]{background:#fff;color:var(--sea)}.tab[aria-selected=true] small{background:var(--sea);color:#fff}
+.tab.add{color:var(--sky);font-weight:600;padding:7px 12px}
+.acts{display:flex;gap:6px;flex:none;align-items:center}
+.sst{font-size:12px;color:#bcd3ea;white-space:nowrap;margin-right:4px}.sst.err{color:#ffb3c6}
+.projb{flex:none;display:flex;align-items:center;gap:10px;border:1px solid #2a4c70;background:#0f3152;color:#fff;border-radius:10px;padding:4px 12px;min-height:44px;max-width:230px;text-align:left}
+.projb span{display:grid;min-width:0}.projb small{font-size:11px;color:var(--sky);line-height:1.2}
+.projb b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}.projb em{font-style:normal;color:var(--sky)}
+.projb:hover{border-color:var(--sky)}
+.ro .pal{opacity:.45;pointer-events:none}.ro .tab .tx,.ro .tab.add{display:none!important}
+.ib{border:1px solid #2a4c70;background:transparent;color:#fff;border-radius:8px;min-width:40px;height:40px;padding:0 10px;display:grid;place-items:center}
+.ib:disabled{opacity:.35;cursor:default}
+.primary{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:700;padding:0 16px}
+.menu{position:fixed;z-index:30;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px #0a254040;padding:6px;min-width:250px}
+.menu button{display:flex;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;gap:10px;align-items:baseline}
+.menu button:hover{background:var(--field)}.menu b{font-size:12px;color:var(--pink);width:30px}
+</style>
+<div class="app">
+<header>
+  <div class="brand"><i><b></b><b></b><b></b><b></b></i>C4 스튜디오</div>
+  <button class="projb" id="projBtn" aria-label="프로젝트 목록 열기"><span><small>프로젝트</small><b id="projName">불러오는 중</b></span><em aria-hidden="true">▾</em></button>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <div class="acts">
+    <span class="sst" id="sst" aria-live="polite"></span>
+    <button class="ib" id="undo" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소">↶</button>
+    <button class="ib" id="redo" title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행">↷</button>
+    <button class="ib primary" id="exportBtn">내보내기</button>
+  </div>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:210px minmax(0,1fr) 290px;min-height:0}
+aside{background:var(--panel);overflow:auto;padding:14px}
+.pal{border-right:1px solid var(--line)}
+.props{border-left:1px solid var(--line)}
+h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
+.pitem{display:flex;gap:10px;align-items:center;width:100%;border:1px solid var(--line);background:var(--field);border-radius:10px;padding:8px;margin-bottom:8px;text-align:left;cursor:grab;user-select:none;min-height:48px}
+.pitem:hover{border-color:var(--pink)}
+.pitem svg{flex:none}
+.pitem span{display:block;font-weight:600;line-height:1.2}.pitem em{display:block;font-style:normal;font-size:12px;color:var(--mute)}
+.ptip{font-size:12px;color:var(--mute);margin-top:12px;line-height:1.5}
+.stage{position:relative;min-height:0;background:var(--paper);overflow:hidden}
+#cv{width:100%;height:100%;display:block;touch-action:none;background-image:radial-gradient(#b8c4d2 1px,transparent 1.2px);user-select:none}
+#cv.panning{cursor:grabbing}
+.hud{position:absolute;left:12px;bottom:12px;right:12px;display:flex;gap:8px;align-items:center;pointer-events:none}
+.hud>*{pointer-events:auto}
+.zoom{display:flex;background:#fff;border:1px solid #d6dde6;border-radius:10px;overflow:hidden;color:#0a2540}
+.zoom button{border:0;background:none;min-width:40px;height:38px;color:#0a2540}#zl{min-width:58px;font-size:12px;font-weight:600;border-inline:1px solid #e3e8ee}#zl:hover{background:#f1f4f8}
+.banner{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--sea);color:#fff;font-size:13px;padding:7px 14px;border-radius:9px;max-width:calc(100% - 24px);text-align:center;z-index:2}
+.empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;color:#3c4d63;padding:24px}
+.empty[hidden]{display:none}.empty b{font-size:20px;color:#0a2540}
+.hint{font-size:12px;color:#4a5b70;background:#ffffffd9;padding:6px 10px;border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fld{display:block;margin-bottom:12px}
+.fld>span{display:block;font-size:12px;color:var(--mute);margin-bottom:4px;font-weight:600}
+.fld input:not([type=checkbox]),.fld select,.fld textarea{width:100%;border:1px solid var(--line);background:var(--field);border-radius:8px;padding:9px 10px;font-size:16px;min-height:42px}
+.fld textarea{min-height:84px;resize:vertical;font-size:15px}
+.chk{display:flex;gap:8px;align-items:center;margin-bottom:12px;min-height:32px}
+.chk input{width:18px;height:18px;accent-color:var(--pink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.btn{border:1px solid var(--line);background:var(--field);border-radius:8px;padding:0 12px;min-height:40px;font-weight:600}
+.btn.primary{background:var(--pink);border-color:var(--pink);color:#fff}.btn:disabled{opacity:.4;cursor:default}
+.btn.primary-danger{background:#d6345f;border-color:#d6345f;color:#fff}
+.btn.danger{color:#d6345f;border-color:#f3b6c6}
+.kind{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:var(--sea);color:#fff;margin-bottom:12px}
+.ptitle{font-size:17px;font-weight:700;margin:0 0 4px}
+@media(max-width:900px){
+  body{overflow:auto}
+  .app{height:auto;min-height:100dvh}
+  .main{grid-template-columns:1fr;grid-template-rows:auto 62vh auto}
+  .pal{border:0;border-bottom:1px solid var(--line);display:flex;gap:8px;overflow-x:auto;padding:10px}
+  .pal h2,.ptip{display:none}.pitem{flex:none;width:auto;margin:0}
+  .props{border:0;border-top:1px solid var(--line)}
+  .brand{font-size:0;gap:0}.sst{display:none}.projb{max-width:150px}
+}
+</style>
+<div class="main">
+  <aside class="pal" id="pal" aria-label="요소 팔레트"></aside>
+  <div class="stage" id="stage">
+    <svg id="cv" xmlns="http://www.w3.org/2000/svg">
+      <defs id="defs"></defs>
+      <g id="vp"></g>
+    </svg>
+    <div class="banner" id="banner" hidden></div>
+    <div class="empty" id="empty" hidden></div>
+    <div class="hud">
+      <div class="zoom"><button id="zo" aria-label="축소">−</button><button id="zl" title="배율 선택" aria-label="배율 선택">100%</button><button id="zi" aria-label="확대">+</button><button id="zf" title="전체 보기" aria-label="전체 보기">⤢</button></div>
+      <div class="hint" id="hint"></div>
+    </div>
+  </div>
+  <aside class="props" id="props" aria-label="속성"></aside>
+</div>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:#0a254080;display:none;place-items:center;z-index:40;padding:16px}
+.ov.on{display:grid}
+.dlg{background:var(--panel);border-radius:16px;width:min(920px,100%);max-height:92dvh;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) 260px}
+.prev{background:repeating-conic-gradient(#e9edf2 0 25%,#f7f9fb 0 50%) 0 0/18px 18px;display:grid;place-items:center;padding:18px;min-height:300px}
+.prev img{max-width:100%;max-height:70dvh;box-shadow:0 6px 24px #0a254030;background:transparent}
+.opts{padding:18px}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-bottom:14px}
+.seg button{flex:1;border:0;background:var(--field);min-height:40px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--sea);color:#fff}
+.note{font-size:12px;color:var(--mute);margin-top:10px}
+@media(max-width:700px){.dlg{grid-template-columns:1fr}}
+</style>
+<style>
+.pp{background:var(--panel);border-radius:16px;width:min(720px,100%);max-height:90dvh;overflow:auto;padding:22px}
+.pph{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.pph .ptitle{font-size:22px;margin:0}
+.prow{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 0;margin-top:10px;flex-wrap:wrap}
+.prow.cur{border-color:var(--pink)}
+.popen{flex:1 1 260px;border:0;background:none;text-align:left;padding:6px 14px;display:grid;gap:2px;min-height:44px}
+.popen b{font-size:16px}.popen span{color:var(--mute);font-size:13px;overflow-wrap:anywhere}.popen em{font-style:normal;font-size:12px;color:var(--mute)}
+.popen i{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--pink);border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.pacts{display:flex;gap:6px;flex-wrap:wrap;padding-left:14px}
+.btn.sm{min-height:36px;padding:0 10px;font-size:13px}
+.btn.file{display:inline-grid;place-items:center;cursor:pointer}
+.pempty{border:1px dashed var(--line);border-radius:12px;padding:26px;text-align:center;margin-top:12px;color:var(--mute)}
+.pempty .row{justify-content:center}
+#pnote{color:#d6345f;font-size:13px;margin:8px 0 0;min-height:1em}
+#pmode{font-size:12px;color:var(--mute);margin:16px 0 0}
+</style>
+<div class="ov" id="pov" role="dialog" aria-modal="true" aria-labelledby="ptl">
+  <div class="pp">
+    <div class="pph"><p class="ptitle" id="ptl">프로젝트</p><button class="btn" id="pclose">닫기</button></div>
+    <div class="row"><button class="btn primary" id="pnew">+ 새 프로젝트</button><label class="btn file">JSON 가져오기<input type="file" id="pimp" accept=".json,application/json" hidden></label></div>
+    <p id="pnote" aria-live="polite"></p>
+    <div id="plist"></div>
+    <p id="pmode"></p>
+  </div>
+</div>
+<style>
+.md{background:var(--panel);border-radius:16px;width:min(440px,100%);padding:22px}
+.md p{margin:0 0 16px;color:var(--mute)}
+.md .row{justify-content:flex-end;margin-top:18px}
+.seg.types{flex-wrap:wrap}.seg.types button{flex:1 1 45%}
+</style>
+<div class="ov" id="mov" role="dialog" aria-modal="true" aria-labelledby="mt">
+  <form class="md" id="mform">
+    <p class="ptitle" id="mt"></p>
+    <div id="mbody"></div>
+    <div class="row"><button type="button" class="btn" id="mcancel">취소</button><button type="submit" class="btn primary" id="mok"></button></div>
+  </form>
+</div>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-label="내보내기">
+  <div class="dlg">
+    <div class="prev"><img id="pimg" alt="내보낼 다이어그램 미리보기"></div>
+    <div class="opts">
+      <p class="ptitle">내보내기</p>
+      <p class="note" style="margin:0 0 14px">현재 탭의 다이어그램을 이미지로 저장합니다.</p>
+      <h2>형식</h2>
+      <div class="seg" id="fmt"><button data-v="png">PNG</button><button data-v="svg">SVG</button></div>
+      <div id="scaleBox"><h2>해상도</h2>
+      <div class="seg" id="scl"><button data-v="1">1×</button><button data-v="2">2×</button><button data-v="3">3×</button></div></div>
+      <h2>배경</h2>
+      <div class="seg" id="bgs"><button data-v="white">흰색</button><button data-v="none">투명</button></div>
+      <label class="chk"><input type="checkbox" id="xTitle">제목과 설명 포함</label>
+      <label class="chk"><input type="checkbox" id="xLegend">범례 포함</label>
+      <button class="btn primary" id="xSave" style="width:100%;margin-top:4px">파일 저장</button>
+      <div class="row"><button class="btn" id="xCopy" style="flex:1">SVG 코드 복사</button><button class="btn" id="xClose">닫기</button></div>
+      <p class="note" id="xNote"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const FONT="'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR','Segoe UI',Helvetica,Arial,sans-serif";
+const KINDS={
+  person:{label:'사람',hint:'사용자, 역할',w:220,h:200,fill:'#08427B',stroke:'#073763',ext:'#686868',text:'#fff',type:'Person'},
+  system:{label:'소프트웨어 시스템',hint:'우리 또는 외부 시스템',w:240,h:150,fill:'#1168BD',stroke:'#0B4884',ext:'#8A8A8A',text:'#fff',type:'Software System'},
+  container:{label:'컨테이너',hint:'앱, 서비스, 웹',w:240,h:150,fill:'#438DD5',stroke:'#3C7FC0',ext:'#8A8A8A',text:'#fff',type:'Container',tech:1},
+  database:{label:'데이터베이스',hint:'DB 컨테이너',w:240,h:150,fill:'#438DD5',stroke:'#3C7FC0',ext:'#8A8A8A',text:'#fff',type:'Container',tech:1},
+  queue:{label:'메시지 큐',hint:'큐, 토픽',w:260,h:120,fill:'#438DD5',stroke:'#3C7FC0',ext:'#8A8A8A',text:'#fff',type:'Container',tech:1},
+  browser:{label:'웹 브라우저',hint:'SPA, 웹 프런트엔드',w:250,h:160,fill:'#438DD5',stroke:'#3C7FC0',ext:'#8A8A8A',text:'#fff',type:'Container',tech:1},
+  mobile:{label:'모바일 앱',hint:'iOS, Android 앱',w:180,h:260,fill:'#438DD5',stroke:'#3C7FC0',ext:'#8A8A8A',text:'#fff',type:'Container',tech:1},
+  files:{label:'파일 시스템',hint:'스토리지, 공유 폴더',w:240,h:150,fill:'#438DD5',stroke:'#3C7FC0',ext:'#8A8A8A',text:'#fff',type:'Container',tech:1},
+  component:{label:'컴포넌트',hint:'모듈, 클래스 묶음',w:240,h:140,fill:'#85BBF0',stroke:'#78A8D8',ext:'#CCCCCC',text:'#000',type:'Component',tech:1},
+  infra:{label:'인프라 노드',hint:'LB, DNS, 방화벽',w:220,h:120,fill:'#FFFFFF',stroke:'#888888',ext:'#FFFFFF',text:'#111',type:'Infrastructure Node',tech:1},
+  boundary:{label:'경계',hint:'시스템·컨테이너 범위',w:560,h:380,group:1},
+  node:{label:'배포 노드',hint:'서버, 클러스터, 리전',w:520,h:360,group:1,tech:1}
+};
+const LEVELS={
+  context:{tag:'L1',name:'시스템 컨텍스트',pal:['person','system','boundary'],scope:'Enterprise'},
+  container:{tag:'L2',name:'컨테이너',pal:['person','system','container','browser','mobile','database','files','queue','boundary'],scope:'Software System'},
+  component:{tag:'L3',name:'컴포넌트',pal:['person','system','container','browser','mobile','database','files','queue','component','boundary'],scope:'Container'},
+  deployment:{tag:'배포',name:'배포',pal:['node','infra','container','browser','mobile','database','files','queue','system'],scope:'Software System'}
+};
+const SCOPES=['Enterprise','Software System','Container'];
+const GRID=10, KEY='c4studio.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=p=>p+Math.random().toString(36).slice(2,9);
+const snap=v=>Math.round(v/GRID)*GRID;
+const PINK='#ff5c8a';
+
+/* ---------- sample model ---------- */
+function N(kind,x,y,name,o={}){const K=KINDS[kind];return Object.assign({id:uid('n'),kind,x,y,w:K.w,h:K.h,name,tech:'',desc:'',ext:false},o)}
+function E(a,b,label,tech='',o={}){return Object.assign({id:uid('e'),from:a.id,to:b.id,label,tech,dash:true,bend:0},o)}
+function sample(){
+  // L1
+  let cu=N('person',380,40,'고객',{desc:'상품을 둘러보고 주문하는 쇼핑몰 회원'}),
+      sh=N('system',370,340,'쇼핑몰 시스템',{desc:'상품 조회, 장바구니, 주문과 결제를 처리'}),
+      pg=N('system',60,620,'결제 대행사',{ext:true,desc:'카드·간편결제 승인을 처리하는 외부 PG'}),
+      ml=N('system',720,620,'이메일 시스템',{ext:true,desc:'트랜잭션 메일 발송 서비스'});
+  const d1={id:uid('d'),type:'context',name:'시스템 컨텍스트',title:'쇼핑몰 시스템 — 시스템 컨텍스트',desc:'쇼핑몰과 사용자, 외부 시스템의 관계',nodes:[cu,sh,pg,ml],edges:[
+    E(cu,sh,'상품을 검색하고 주문한다'),E(sh,pg,'결제 승인을 요청한다','HTTPS/JSON'),E(sh,ml,'주문 확인 메일을 보낸다','SMTP'),E(ml,cu,'메일을 전달한다')]};
+  // L2
+  const cu2=N('person',430,20,'고객',{desc:'상품을 둘러보고 주문하는 쇼핑몰 회원'}),
+        bd=N('boundary',200,290,'쇼핑몰 시스템',{w:720,h:500,scope:'Software System'}),
+        web=N('container',250,350,'웹 앱',{tech:'React, TypeScript',desc:'브라우저에서 동작하는 쇼핑 화면'}),
+        api=N('container',630,350,'API 서버',{tech:'Spring Boot',desc:'주문·상품·회원 기능을 JSON API로 제공'}),
+        db=N('database',630,590,'주문 DB',{tech:'PostgreSQL',desc:'회원, 상품, 주문 정보 저장'}),
+        pg2=N('system',1020,350,'결제 대행사',{ext:true,desc:'카드·간편결제 승인을 처리하는 외부 PG'}),
+        ml2=N('system',1020,590,'이메일 시스템',{ext:true,desc:'트랜잭션 메일 발송 서비스'});
+  const d2={id:uid('d'),type:'container',name:'컨테이너',title:'쇼핑몰 시스템 — 컨테이너',desc:'쇼핑몰을 이루는 실행 단위와 저장소',nodes:[bd,cu2,web,api,db,pg2,ml2],edges:[
+    E(cu2,web,'사용한다','HTTPS'),E(web,api,'API를 호출한다','JSON/HTTPS'),E(api,db,'읽고 쓴다','JDBC'),E(api,pg2,'결제 승인을 요청한다','HTTPS/JSON'),E(api,ml2,'주문 확인 메일을 보낸다','SMTP')]};
+  // L3
+  const web3=N('container',220,20,'웹 앱',{tech:'React, TypeScript',desc:'브라우저에서 동작하는 쇼핑 화면'}),
+        b3=N('boundary',180,260,'API 서버',{w:720,h:530,scope:'Container'}),
+        ctl=N('component',220,310,'주문 컨트롤러',{tech:'Spring MVC',desc:'주문 REST 엔드포인트'}),
+        svc=N('component',600,310,'주문 서비스',{tech:'Spring Bean',desc:'주문 생성·취소 규칙'}),
+        pay=N('component',220,590,'결제 클라이언트',{tech:'WebClient',desc:'PG 승인 API 호출'}),
+        rep=N('component',600,590,'주문 저장소',{tech:'Spring Data JPA',desc:'주문 엔터티 영속화'}),
+        pg3=N('system',220,900,'결제 대행사',{ext:true,desc:'카드·간편결제 승인을 처리하는 외부 PG'}),
+        db3=N('database',600,900,'주문 DB',{tech:'PostgreSQL',desc:'회원, 상품, 주문 정보 저장'});
+  const d3={id:uid('d'),type:'component',name:'컴포넌트',title:'API 서버 — 컴포넌트',desc:'주문 흐름을 담당하는 내부 구성 요소',nodes:[b3,web3,ctl,svc,pay,rep,pg3,db3],edges:[
+    E(web3,ctl,'주문 API를 호출한다','JSON/HTTPS'),E(ctl,svc,'사용한다'),E(svc,rep,'사용한다'),E(svc,pay,'결제를 요청한다'),E(pay,pg3,'승인 API를 호출한다','HTTPS'),E(rep,db3,'읽고 쓴다','JDBC')]};
+  // Deployment
+  const rg=N('node',40,40,'AWS 서울 리전',{tech:'ap-northeast-2',w:1020,h:700}),
+        lb=N('infra',70,170,'로드 밸런서',{tech:'ALB',desc:'HTTPS 종료와 라우팅',w:190}),
+        ek=N('node',370,110,'EKS 클러스터',{tech:'Kubernetes 1.30',w:340,h:300}),
+        pod=N('node',400,170,'API Pod',{tech:'Docker',w:280,h:210,inst:3}),
+        api4=N('container',420,215,'API 서버',{tech:'Spring Boot',desc:'주문·상품·회원 API',h:140}),
+        rds=N('node',370,450,'Amazon RDS',{tech:'Multi-AZ',w:340,h:250}),
+        db4=N('database',420,510,'주문 DB',{tech:'PostgreSQL 16'}),
+        cdn=N('node',760,110,'CloudFront + S3',{tech:'정적 호스팅',w:260,h:250}),
+        web4=N('container',770,180,'웹 앱',{tech:'React 빌드 결과물',desc:'정적 파일 배포'});
+  const d4={id:uid('d'),type:'deployment',name:'배포 (운영)',title:'쇼핑몰 시스템 — 운영 배포',desc:'AWS 운영 환경의 배포 구성',nodes:[rg,lb,ek,pod,api4,rds,db4,cdn,web4],edges:[
+    E(lb,api4,'트래픽을 전달한다','HTTPS'),E(api4,db4,'읽고 쓴다','JDBC/TLS')]};
+  return {diagrams:[d1,d2,d3,d4],cur:0,xo:{fmt:'png',scale:2,bg:'white',title:true,legend:true}};
+}
+
+/* ---------- state ---------- */
+const PKEY='c4studio.prefs',LKEY='c4studio.local.v2';
+let prefs={};try{prefs=JSON.parse(localStorage.getItem(PKEY)||'{}')||{}}catch(e){prefs={}}
+prefs.cur=prefs.cur||{};
+prefs.xo=Object.assign({fmt:'png',scale:2,bg:'white',title:true,legend:true},prefs.xo||{});
+function savePrefs(){try{localStorage.setItem(PKEY,JSON.stringify(prefs))}catch(e){}}
+const S={diagrams:[],cur:0,xo:prefs.xo};
+let PROJECTS=[],PID=null,store=null,mode='loading',ro=false;
+let sel=null; // {t:'n'|'e', id}
+let view={x:0,y:0,k:1};
+const undoS=[],redoS=[];
+let clip=null;
+const D=()=>S.diagrams[S.cur];
+const byId=id=>D()?.nodes.find(n=>n.id===id);
+const edgeById=id=>D()?.edges.find(e=>e.id===id);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const num=(v,d)=>Number.isFinite(+v)?+v:d;
+function cleanDiagram(r,keepId){
+  const nodes=(Array.isArray(r.nodes)?r.nodes:[]).filter(n=>n&&KINDS[n.kind]).map(n=>{
+    const K=KINDS[n.kind];const o={id:typeof n.id==='string'&&n.id?n.id:uid('n'),kind:n.kind,x:num(n.x,0),y:num(n.y,0),w:Math.max(40,num(n.w,K.w)),h:Math.max(40,num(n.h,K.h)),name:String(n.name??''),tech:String(n.tech??''),desc:String(n.desc??''),ext:!!n.ext};
+    if(n.kind==='boundary')o.scope=SCOPES.includes(n.scope)?n.scope:'Software System';
+    if(n.kind==='node')o.inst=Math.max(1,parseInt(n.inst)||1);
+    return o});
+  const ids=new Set(nodes.map(n=>n.id));
+  const edges=(Array.isArray(r.edges)?r.edges:[]).filter(e=>e&&ids.has(e.from)&&ids.has(e.to)).map(e=>({id:typeof e.id==='string'&&e.id?e.id:uid('e'),from:e.from,to:e.to,label:String(e.label??''),tech:String(e.tech??''),dash:e.dash!==false,bend:num(e.bend,0)}));
+  return {id:keepId&&typeof r.id==='string'&&/^[A-Za-z0-9_-]{1,60}$/.test(r.id)?r.id:uid('d'),name:String(r.name||'다이어그램').slice(0,80),type:LEVELS[r.type]?r.type:'context',title:String(r.title??''),desc:String(r.desc??''),nodes,edges};
+}
+const body=(d,i)=>JSON.stringify({name:d.name,type:d.type,title:d.title||'',desc:d.desc||'',nodes:d.nodes,edges:d.edges,order:i});
+
+/* saving: every change calls save(); a debounced flush writes only diagrams that differ from what was last stored */
+let lastSaved=new Map(),flushing=null,again=false,stT=0;
+function setStatus(k,msg){const e=$('#sst');e.classList.toggle('err',k==='error');
+  e.textContent=msg||({saved:mode==='local'?'이 브라우저에 저장됨':'저장됨',saving:'저장 중…',dirty:'변경됨',idle:''}[k]||'')}
+function save(){if(!PID)return;if(D())prefs.cur[PID]=D().id;savePrefs();if(ro)return;setStatus('dirty');clearTimeout(stT);stT=setTimeout(flush,600)}
+async function w(fn){try{return await fn()}catch(e){if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,400+Math.random()*600));return fn()}throw e}}
+function flush(){
+  clearTimeout(stT);
+  if(!store||!PID||ro)return Promise.resolve();
+  if(flushing){again=true;return flushing}
+  let done;flushing=new Promise(r=>done=r);
+  (async()=>{
+    try{
+      do{again=false;const pid=PID;let wrote=false;
+        const cur=new Map(S.diagrams.map((d,i)=>[d.id,body(d,i)]));
+        for(const [id,j] of cur)if(lastSaved.get(id)!==j){setStatus('saving');await w(()=>store.setDiagram(pid,id,JSON.parse(j)));lastSaved.set(id,j);wrote=true}
+        for(const id of [...lastSaved.keys()])if(!cur.has(id)){setStatus('saving');await w(()=>store.delDiagram(pid,id));lastSaved.delete(id);wrote=true}
+        if(wrote)store.updProject(pid,{updated:Date.now()}).catch(()=>{});
+      }while(again&&PID);
+      setStatus('saved');
+    }catch(e){writeErr(e)}finally{const f=flushing;flushing=null;done()}
+  })();
+  return flushing||Promise.resolve();
+}
+function writeErr(e){
+  const c=e&&e.code;
+  if(c==='invalid_argument'||c==='not_granted'){setRO(true);return}
+  if(c==='quota_exceeded'){setStatus('error','저장 공간이 가득 찼어요');return}
+  setStatus('error','저장 실패 · 편집하면 다시 시도해요');
+}
+function setRO(v){ro=v;document.body.classList.toggle('ro',v);showBanner();renderAll()}
+function showBanner(){const b=$('#banner');
+  const t=ro?'보기 권한만 있어 변경 내용이 저장되지 않아요.':mode==='local'?'공유 저장소에 연결되지 않아 이 브라우저에만 저장하고 있어요.':'';
+  b.textContent=t;b.hidden=!t}
+function snapshot(){return JSON.stringify({diagrams:S.diagrams,cur:S.cur})}
+function pushUndo(){undoS.push(snapshot());if(undoS.length>120)undoS.shift();redoS.length=0;updUndo()}
+function restore(str){const o=JSON.parse(str);S.diagrams=o.diagrams;S.cur=Math.max(0,Math.min(o.cur,S.diagrams.length-1));sel=null;renderAll()}
+function undo(){if(!undoS.length||ro)return;redoS.push(snapshot());restore(undoS.pop());updUndo();save()}
+function redo(){if(!redoS.length||ro)return;undoS.push(snapshot());restore(redoS.pop());updUndo();save()}
+function updUndo(){$('#undo').disabled=!undoS.length||ro;$('#redo').disabled=!redoS.length||ro}
+
+/* ---------- text ---------- */
+const mctx=document.createElement('canvas').getContext('2d');
+function wrap(t,max,size,weight){
+  mctx.font=`${weight||400} ${size}px ${FONT}`;const out=[];
+  for(const para of String(t||'').split('\n')){
+    let line='';
+    for(const word of para.split(' ')){
+      const cand=line?line+' '+word:word;
+      if(mctx.measureText(cand).width<=max){line=cand;continue}
+      if(line){out.push(line);line=''}
+      let w=word;
+      while(w.length>1&&mctx.measureText(w).width>max){let i=w.length;while(i>1&&mctx.measureText(w.slice(0,i)).width>max)i--;out.push(w.slice(0,i));w=w.slice(i)}
+      line=w;
+    }
+    out.push(line);
+  }
+  return out;
+}
+const tw=(t,size,weight)=>{mctx.font=`${weight||400} ${size}px ${FONT}`;return mctx.measureText(t).width};
+function typeText(n){
+  const K=KINDS[n.kind];
+  if(n.kind==='boundary')return `[${n.scope||'Software System'}]`;
+  if(n.kind==='node')return `[Deployment Node${n.tech?': '+n.tech:''}]`;
+  if(K.tech)return `[${K.type}${n.tech?': '+n.tech:''}]`;
+  return `[${n.ext&&n.kind==='system'?'External System':n.ext&&n.kind==='person'?'External Person':K.type}]`;
+}
+function textBlock(n,a,color){
+  const max=a.w-16;
+  const name=wrap(n.name||'(이름 없음)',max,16,700).slice(0,3);
+  const type=wrap(typeText(n),max,12,400).slice(0,2);
+  let desc=n.desc?wrap(n.desc,max,13,400):[];
+  const head=name.length*20+4+type.length*16;
+  const room=a.h-12-head-(desc.length?8:0);
+  const fit=Math.max(0,Math.floor(room/17));
+  if(desc.length>fit){desc=desc.slice(0,fit);if(fit)desc[fit-1]=desc[fit-1].replace(/.?$/,'…')}
+  const total=head+(desc.length?8+desc.length*17:0);
+  let y=a.y+(a.h-total)/2;const cx=a.x+a.w/2;let s='';
+  const T=(t,size,w,op)=>`<text x="${cx}" y="${y+size*.82+((size===16?20:size===12?16:17)-size)/2}" font-size="${size}" font-weight="${w}" fill="${color}"${op?` fill-opacity="${op}"`:''} text-anchor="middle">${esc(t)}</text>`;
+  for(const l of name){s+=T(l,16,700);y+=20}
+  y+=4;for(const l of type){s+=T(l,12,400,.85);y+=16}
+  if(desc.length){y+=8;for(const l of desc){s+=T(l,13,400);y+=17}}
+  return s;
+}
+
+/* ---------- rendering ---------- */
+function nodeSvg(n,ia){
+  const K=KINDS[n.kind];const {x,y,w,h}=n;
+  const da=ia?` data-id="${n.id}"`:'';
+  if(n.kind==='boundary'){
+    return `<g${da}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="transparent" stroke="#444" stroke-width="1.5" stroke-dasharray="8 6"/>`+
+      `<text x="${x+14}" y="${y+h-30}" font-size="15" font-weight="700" fill="#333">${esc(n.name||'(이름 없음)')}</text>`+
+      `<text x="${x+14}" y="${y+h-13}" font-size="12" fill="#555">${esc(typeText(n))}</text></g>`;
+  }
+  if(n.kind==='node'){
+    return `<g${da}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="#ffffff" fill-opacity=".55" stroke="#8a8a8a" stroke-width="1.5"/>`+
+      `<text x="${x+14}" y="${y+24}" font-size="15" font-weight="700" fill="#222">${esc(n.name||'(이름 없음)')}</text>`+
+      `<text x="${x+14}" y="${y+42}" font-size="12" fill="#555">${esc(typeText(n))}</text>`+
+      (n.inst>1?`<text x="${x+w-14}" y="${y+h-12}" font-size="15" font-weight="700" fill="#444" text-anchor="end">x${n.inst}</text>`:'')+`</g>`;
+  }
+  const fill=n.ext?K.ext:K.fill, st=n.ext&&n.kind!=='infra'?'#6f6f6f':K.stroke, tc=n.ext&&n.kind==='component'?'#000':K.text;
+  let sh='',a={x,y,w,h};
+  if(n.kind==='person'){
+    const r=Math.min(w,h)*.17,bt=y+r*1.5,bh=h-r*1.5;
+    sh=`<rect x="${x}" y="${bt}" width="${w}" height="${bh}" rx="${Math.min(30,bh/3)}" fill="${fill}" stroke="${st}"/><circle cx="${x+w/2}" cy="${y+r}" r="${r}" fill="${fill}" stroke="${st}"/>`;
+    a={x,y:bt+r*.5,w,h:bh-r*.5};
+  }else if(n.kind==='database'){
+    const ry=Math.min(14,h*.12);
+    sh=`<path d="M${x},${y+ry} A${w/2},${ry} 0 0 1 ${x+w},${y+ry} L${x+w},${y+h-ry} A${w/2},${ry} 0 0 1 ${x},${y+h-ry} Z" fill="${fill}" stroke="${st}"/><path d="M${x},${y+ry} A${w/2},${ry} 0 0 0 ${x+w},${y+ry}" fill="none" stroke="${st}"/>`;
+    a={x,y:y+ry*2,w,h:h-ry*3};
+  }else if(n.kind==='queue'){
+    const rx=Math.min(16,w*.08);
+    sh=`<path d="M${x+rx},${y} L${x+w-rx},${y} A${rx},${h/2} 0 0 1 ${x+w-rx},${y+h} L${x+rx},${y+h} A${rx},${h/2} 0 0 1 ${x+rx},${y} Z" fill="${fill}" stroke="${st}"/><path d="M${x+w-rx},${y} A${rx},${h/2} 0 0 0 ${x+w-rx},${y+h}" fill="none" stroke="${st}"/>`;
+    a={x:x+rx,y,w:w-rx*3,h};
+  }else if(n.kind==='browser'){
+    const bar=Math.min(26,h*.2),c=bar/2;
+    sh=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${fill}" stroke="${st}"/><path d="M${x},${y+bar} L${x+w},${y+bar}" stroke="#fff" stroke-opacity=".6"/>`+
+      [0,1,2].map(i=>`<circle cx="${x+12+i*12}" cy="${y+c}" r="3.5" fill="#fff" fill-opacity=".85"/>`).join('')+
+      `<rect x="${x+52}" y="${y+c-6}" width="${Math.max(0,w-64)}" height="12" rx="6" fill="#fff" fill-opacity=".3"/>`;
+    a={x,y:y+bar,w,h:h-bar};
+  }else if(n.kind==='mobile'){
+    const t=Math.min(30,h*.12),bt=Math.min(36,h*.14);
+    sh=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(22,w*.14)}" fill="${fill}" stroke="${st}"/>`+
+      `<rect x="${x+w/2-18}" y="${y+t/2-2.5}" width="36" height="5" rx="2.5" fill="#fff" fill-opacity=".7"/>`+
+      `<path d="M${x+8},${y+t} L${x+w-8},${y+t} M${x+8},${y+h-bt} L${x+w-8},${y+h-bt}" stroke="#fff" stroke-opacity=".5"/>`+
+      `<circle cx="${x+w/2}" cy="${y+h-bt/2}" r="${Math.min(9,bt*.28)}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.5"/>`;
+    a={x:x+4,y:y+t,w:w-8,h:h-t-bt};
+  }else if(n.kind==='files'){
+    const th=Math.min(16,h*.12),tw_=Math.min(w*.42,110);
+    sh=`<path d="M${x},${y+th} L${x},${y+h-6} Q${x},${y+h} ${x+6},${y+h} L${x+w-6},${y+h} Q${x+w},${y+h} ${x+w},${y+h-6} L${x+w},${y+th+6} Q${x+w},${y+th} ${x+w-6},${y+th} L${x+tw_+12},${y+th} L${x+tw_},${y} L${x+6},${y} Q${x},${y} ${x},${y+6} Z" fill="${fill}" stroke="${st}"/>`;
+    a={x,y:y+th,w,h:h-th};
+  }else{
+    sh=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${fill}" stroke="${st}"${n.kind==='infra'?' stroke-width="1.5"':''}/>`;
+  }
+  return `<g${da}>${sh}${textBlock(n,a,tc)}</g>`;
+}
+const ctr=n=>({x:n.x+n.w/2,y:n.y+n.h/2});
+function clipTo(n,p){const c=ctr(n),dx=p.x-c.x,dy=p.y-c.y;if(!dx&&!dy)return c;const s=Math.min(dx?n.w/2/Math.abs(dx):1e9,dy?n.h/2/Math.abs(dy):1e9);return {x:c.x+dx*s,y:c.y+dy*s}}
+function autoOffsets(d){
+  const g={},o={};
+  for(const e of d.edges){const k=[e.from,e.to].sort().join('|');(g[k]=g[k]||[]).push(e)}
+  for(const k in g){const l=g[k];l.forEach((e,i)=>o[e.id]=(i-(l.length-1)/2)*56)}
+  return o;
+}
+function edgeGeom(e,d,auto){
+  const a=d.nodes.find(n=>n.id===e.from),b=d.nodes.find(n=>n.id===e.to);if(!a||!b)return null;
+  const ca=ctr(a),cb=ctr(b);
+  const [p,q]=a.id<b.id?[ca,cb]:[cb,ca];
+  const len=Math.hypot(q.x-p.x,q.y-p.y)||1,nx=-(q.y-p.y)/len,ny=(q.x-p.x)/len;
+  const off=(auto[e.id]||0)+(e.bend||0);
+  const m={x:(ca.x+cb.x)/2+nx*off,y:(ca.y+cb.y)/2+ny*off};
+  const c={x:2*m.x-(ca.x+cb.x)/2,y:2*m.y-(ca.y+cb.y)/2};
+  const p1=clipTo(a,off?c:cb),p2=clipTo(b,off?c:ca);
+  const path=off?`M${p1.x},${p1.y} Q${c.x},${c.y} ${p2.x},${p2.y}`:`M${p1.x},${p1.y} L${p2.x},${p2.y}`;
+  const lm=off?{x:.25*p1.x+.5*c.x+.25*p2.x,y:.25*p1.y+.5*c.y+.25*p2.y}:{x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2};
+  return {path,lm,nx,ny,base:{x:(ca.x+cb.x)/2,y:(ca.y+cb.y)/2},auto:auto[e.id]||0};
+}
+function edgeSvg(e,g,ia,on){
+  const col=on?PINK:'#707070';
+  const lab=wrap(e.label,170,12,600).filter(Boolean),tec=e.tech?wrap(`[${e.tech}]`,170,11,400):[];
+  const lines=[...lab.map(t=>[t,12,600,'#333']),...tec.map(t=>[t,11,400,'#666'])];
+  const H=lines.length*15,W=Math.max(0,...lines.map(l=>tw(l[0],l[1],l[2])));
+  let s=`<g${ia?` data-eid="${e.id}"`:''}>`;
+  if(ia)s+=`<path d="${g.path}" fill="none" stroke="transparent" stroke-width="16"/>`;
+  s+=`<path d="${g.path}" fill="none" stroke="${col}" stroke-width="${on?2.2:1.6}"${e.dash?' stroke-dasharray="7 5"':''} marker-end="url(#${on?'arS':'ar'})"/>`;
+  if(lines.length){
+    s+=`<rect x="${g.lm.x-W/2-5}" y="${g.lm.y-H/2-3}" width="${W+10}" height="${H+6}" rx="4" fill="#fff" fill-opacity=".92"${on?` stroke="${PINK}"`:''}/>`;
+    lines.forEach((l,i)=>s+=`<text x="${g.lm.x}" y="${g.lm.y-H/2+i*15+11.5}" font-size="${l[1]}" font-weight="${l[2]}" fill="${l[3]}" text-anchor="middle">${esc(l[0])}</text>`);
+  }else if(ia&&on){s+=`<circle cx="${g.lm.x}" cy="${g.lm.y}" r="6" fill="${PINK}"/>`}
+  return s+'</g>';
+}
+const MARKERS=`<marker id="ar" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#707070"/></marker><marker id="arS" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${PINK}"/></marker>`;
+function diagramSvg(d,ia){
+  const groups=d.nodes.filter(n=>KINDS[n.kind].group).sort((a,b)=>b.w*b.h-a.w*a.h);
+  const els=d.nodes.filter(n=>!KINDS[n.kind].group);
+  const auto=autoOffsets(d);
+  let s=`<g font-family="${esc(FONT)}">`;
+  for(const n of groups)s+=nodeSvg(n,ia);
+  for(const n of els)s+=nodeSvg(n,ia);
+  for(const e of d.edges){const g=edgeGeom(e,d,auto);if(g)s+=edgeSvg(e,g,ia,ia&&sel&&sel.t==='e'&&sel.id===e.id)}
+  return s+'</g>';
+}
+$('#defs').innerHTML=MARKERS;
+const cv=$('#cv'),vp=$('#vp');
+let raf=0;
+function draw(){raf=0;
+  const d=D();updEmpty();
+  if(!d){vp.innerHTML='';return}
+  let s=diagramSvg(d,true);
+  if(sel&&sel.t==='n'){const n=byId(sel.id);if(n){const k=view.k,hr=6/k,o=14/k;
+    s+=`<rect x="${n.x-4/k}" y="${n.y-4/k}" width="${n.w+8/k}" height="${n.h+8/k}" fill="none" stroke="${PINK}" stroke-width="${2/k}" pointer-events="none"/>`;
+    if(!ro){
+    [[n.x+n.w/2,n.y-o],[n.x+n.w+o,n.y+n.h/2],[n.x+n.w/2,n.y+n.h+o],[n.x-o,n.y+n.h/2]].forEach(p=>s+=`<circle data-h="1" cx="${p[0]}" cy="${p[1]}" r="${hr}" fill="#fff" stroke="${PINK}" stroke-width="${2/k}" style="cursor:crosshair"/>`);
+    s+=`<rect data-r="1" x="${n.x+n.w-5/k}" y="${n.y+n.h-5/k}" width="${10/k}" height="${10/k}" fill="${PINK}" style="cursor:nwse-resize"/>`;
+  }}}
+  if(drag&&drag.m==='connect'&&drag.cur){const n=byId(drag.id),c=ctr(n);
+    s+=`<path d="M${c.x},${c.y} L${drag.cur.x},${drag.cur.y}" stroke="${PINK}" stroke-width="${2/view.k}" stroke-dasharray="6 4" marker-end="url(#arS)" pointer-events="none"/>`;
+    if(drag.over){const t=byId(drag.over);s+=`<rect x="${t.x-3}" y="${t.y-3}" width="${t.w+6}" height="${t.h+6}" fill="none" stroke="${PINK}" stroke-width="${3/view.k}" pointer-events="none"/>`}}
+  vp.innerHTML=s;
+  vp.setAttribute('transform',`translate(${view.x},${view.y}) scale(${view.k})`);
+  cv.style.backgroundSize=`${20*view.k}px ${20*view.k}px`;cv.style.backgroundPosition=`${view.x}px ${view.y}px`;
+  $('#zl').textContent=Math.round(view.k*100)+'%';
+}
+const req=()=>{if(!raf)raf=requestAnimationFrame(draw)};
+
+/* ---------- tabs / palette / props ---------- */
+function renderTabs(){
+  $('#projName').textContent=PID?(PROJECTS.find(p=>p.id===PID)?.name||'프로젝트'):'프로젝트 선택';
+  if(!PID){$('#tabs').innerHTML='';return}
+  $('#tabs').innerHTML=S.diagrams.map((d,i)=>`<div class="tab" aria-selected="${i===S.cur}"><button class="tl" role="tab" data-i="${i}" aria-selected="${i===S.cur}" title="더블클릭해서 이름 바꾸기"><small>${LEVELS[d.type].tag}</small>${esc(d.name)}</button><button class="tx" data-ren="${i}" aria-label="${esc(d.name)} 이름 바꾸기" title="이름 바꾸기">✎</button><button class="tx del" data-del="${i}" aria-label="${esc(d.name)} 삭제" title="삭제">×</button></div>`).join('')+`<button class="tab add" id="addTab">+ 새 다이어그램</button>`;
+}
+function miniIcon(k){
+  const K=KINDS[k];const f=K.fill||'#fff',s=K.stroke||'#666';
+  const m={person:`<rect x="4" y="13" width="28" height="17" rx="6" fill="${f}"/><circle cx="18" cy="9" r="6" fill="${f}"/>`,
+    database:`<path d="M5,9 A13,4 0 0 1 31,9 L31,27 A13,4 0 0 1 5,27Z" fill="${f}"/><path d="M5,9 A13,4 0 0 0 31,9" stroke="#fff" fill="none"/>`,
+    queue:`<path d="M8,8 L28,8 A4,10 0 0 1 28,28 L8,28 A4,10 0 0 1 8,8Z" fill="${f}"/><path d="M28,8 A4,10 0 0 0 28,28" stroke="#fff" fill="none"/>`,
+    boundary:`<rect x="3" y="5" width="30" height="26" rx="3" fill="none" stroke="#444" stroke-dasharray="4 3" stroke-width="1.5"/>`,
+    node:`<rect x="3" y="5" width="30" height="26" rx="5" fill="#fff" stroke="#888" stroke-width="1.5"/><rect x="9" y="14" width="18" height="11" rx="2" fill="#438DD5"/>`,
+    browser:`<rect x="3" y="7" width="30" height="22" rx="3" fill="${f}"/><path d="M3,13 L33,13" stroke="#fff"/><circle cx="7" cy="10" r="1.3" fill="#fff"/><circle cx="11" cy="10" r="1.3" fill="#fff"/>`,
+    mobile:`<rect x="11" y="3" width="14" height="30" rx="3.5" fill="${f}"/><rect x="16" y="5.5" width="4" height="1.4" rx=".7" fill="#fff"/><circle cx="18" cy="29.5" r="1.4" fill="#fff"/>`,
+    files:`<path d="M4,11 L4,29 L32,29 L32,11 L17,11 L14,7 L5,7 Q4,7 4,8 Z" fill="${f}"/>`,
+    infra:`<rect x="4" y="8" width="28" height="20" rx="4" fill="#fff" stroke="#888" stroke-width="1.5"/>`};
+  return `<svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">${m[k]||`<rect x="4" y="8" width="28" height="20" rx="4" fill="${f}" stroke="${s}"/>`}</svg>`;
+}
+function renderPal(){
+  if(!D()){$('#pal').innerHTML='';return}
+  const L=LEVELS[D().type];
+  $('#pal').innerHTML=`<h2>${L.tag===L.name?L.name:L.tag+' '+L.name} 요소</h2>`+L.pal.map(k=>`<button class="pitem" draggable="true" data-k="${k}">${miniIcon(k)}<div><span>${KINDS[k].label}</span><em>${KINDS[k].hint}</em></div></button>`).join('')+
+  `<p class="ptip">끌어다 캔버스에 놓거나 눌러서 추가하세요. 경계·배포 노드 안에 요소를 넣으면 함께 움직입니다. Ctrl+C/V로 다른 탭에 요소를 복사할 수 있습니다.</p>`;
+}
+const F=(label,f,v,type='text',extra='')=>`<label class="fld"><span>${label}</span>${type==='area'?`<textarea data-f="${f}"${extra}>${esc(v)}</textarea>`:`<input type="${type}" data-f="${f}" value="${esc(v)}"${extra}>`}</label>`;
+const SEL=(label,f,v,opts)=>`<label class="fld"><span>${label}</span><select data-f="${f}">${opts.map(([a,b])=>`<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`).join('')}</select></label>`;
+function renderProps(){
+  const p=$('#props');const d=D();
+  if(!d){p.innerHTML='';return}
+  renderPropsInner(p,d);
+  if(ro)p.querySelectorAll('input,select,textarea,button').forEach(x=>x.disabled=true);
+}
+function renderPropsInner(p,d){
+  if(sel&&sel.t==='n'){const n=byId(sel.id);if(!n){sel=null;return renderProps()}
+    const K=KINDS[n.kind];let h=`<span class="kind">${K.label}</span>`;
+    if(!K.group)h+=SEL('종류','kind',n.kind,Object.keys(KINDS).filter(k=>!KINDS[k].group).map(k=>[k,KINDS[k].label]));
+    h+=F('이름','name',n.name);
+    if(K.tech)h+=F(n.kind==='node'?'기술·환경 (예: Ubuntu 22.04, Kubernetes)':'기술 (예: Spring Boot, PostgreSQL)','tech',n.tech||'');
+    if(n.kind==='boundary')h+=SEL('경계 범위','scope',n.scope||'Software System',SCOPES.map(s=>[s,s]));
+    if(n.kind==='node')h+=F('인스턴스 수','inst',n.inst||1,'number',' min="1" max="999"');
+    if(!K.group)h+=F('설명','desc',n.desc||'','area');
+    if(!K.group&&n.kind!=='infra')h+=`<label class="chk"><input type="checkbox" data-f="ext"${n.ext?' checked':''}>외부 요소 (회색으로 표시)</label>`;
+    h+=`<div class="row"><button class="btn" data-a="dup">복제</button><button class="btn danger" data-a="del">삭제</button></div>`;
+    p.innerHTML=h;return;
+  }
+  if(sel&&sel.t==='e'){const e=edgeById(sel.id);if(!e){sel=null;return renderProps()}
+    const a=byId(e.from),b=byId(e.to);
+    p.innerHTML=`<span class="kind">관계</span><p class="ptitle" style="font-size:14px">${esc(a?.name)} → ${esc(b?.name)}</p><br>`+
+      F('설명 (예: 주문 API를 호출한다)','label',e.label,'text',' id="elab"')+F('기술 (예: JSON/HTTPS)','tech',e.tech||'')+
+      SEL('선 모양','dash',e.dash?'1':'0',[['1','점선 (C4 기본)'],['0','실선']])+
+      `<div class="row"><button class="btn" data-a="flip">방향 뒤집기</button><button class="btn" data-a="straight">곡선 없애기</button><button class="btn danger" data-a="del">삭제</button></div>`;
+    return;
+  }
+  const L=LEVELS[d.type];
+  p.innerHTML=`<span class="kind">${L.tag===L.name?L.name:L.tag+' '+L.name} 다이어그램</span>`+F('다이어그램 이름','dname',d.name)+F('제목 (내보낼 때 표시)','title',d.title||'')+F('설명','ddesc',d.desc||'','area')+
+    `<p class="note" style="font-size:12px;color:var(--mute)">요소 ${d.nodes.length}개 · 관계 ${d.edges.length}개</p>`+
+    `<div class="row"><button class="btn" data-a="renD">이름 바꾸기</button><button class="btn" data-a="dupD">복제</button><button class="btn danger" data-a="delD">다이어그램 삭제</button></div>`;
+}
+function setHint(){
+  $('#hint').textContent=sel?.t==='n'?'가장자리 점을 끌어 다른 요소에 놓으면 관계 생성 · 오른쪽 아래 모서리로 크기 조절 · Delete 삭제':
+    sel?.t==='e'?'관계 라벨을 끌면 선이 휘어집니다 · Delete 삭제':
+    '빈 곳을 끌어 이동 · 휠로 스크롤, Ctrl+휠로 확대 · 왼쪽 요소를 끌어다 놓으세요';
+}
+function select(s){sel=s;renderProps();setHint();req()}
+function renderAll(){renderTabs();renderPal();renderProps();setHint();draw()}
+
+/* ---------- view ---------- */
+function fit(){
+  const d=D(),r=cv.getBoundingClientRect();if(!d)return;if(!d.nodes.length){view={x:r.width/2,y:r.height/2,k:1};return req()}
+  const b=bbox(d),pad=60;
+  const k=Math.min((r.width-pad*2)/b.w,(r.height-pad*2-40)/b.h,1.4);
+  zRun=false;view={k:Math.max(.15,k),x:0,y:0};view.x=(r.width-b.w*view.k)/2-b.x*view.k;view.y=(r.height-40-b.h*view.k)/2-b.y*view.k;req();
+}
+function bbox(d){
+  let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
+  for(const n of d.nodes){x1=Math.min(x1,n.x);y1=Math.min(y1,n.y);x2=Math.max(x2,n.x+n.w);y2=Math.max(y2,n.y+n.h)}
+  const auto=autoOffsets(d);
+  for(const e of d.edges){const g=edgeGeom(e,d,auto);if(g){x1=Math.min(x1,g.lm.x-95);x2=Math.max(x2,g.lm.x+95);y1=Math.min(y1,g.lm.y-25);y2=Math.max(y2,g.lm.y+25)}}
+  if(x1>x2)return {x:0,y:0,w:400,h:300};
+  return {x:x1,y:y1,w:x2-x1,h:y2-y1};
+}
+function zoomTo(k,sx,sy){const wx=(sx-view.x)/view.k,wy=(sy-view.y)/view.k;view.k=k;view.x=sx-wx*k;view.y=sy-wy*k}
+/* smooth wheel zoom: each wheel tick moves a target; the view eases toward it */
+let zRun=false,zT=1,zx=0,zy=0;
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function smoothZoom(f,sx,sy){
+  zT=Math.min(4,Math.max(.1,(zRun?zT:view.k)*f));zx=sx;zy=sy;
+  if(reduceMotion){zoomTo(zT,sx,sy);return req()}
+  if(!zRun){zRun=true;requestAnimationFrame(stepZ)}
+}
+function stepZ(){
+  if(!zRun)return;
+  let k=view.k+(zT-view.k)*.28;
+  if(Math.abs(zT-k)<zT*.002)k=zT;
+  zoomTo(k,zx,zy);draw();
+  if(k!==zT)requestAnimationFrame(stepZ);else zRun=false;
+}
+function zoomAt(f,sx,sy){zRun=false;const k=Math.min(4,Math.max(.1,view.k*f));const wx=(sx-view.x)/view.k,wy=(sy-view.y)/view.k;view.k=k;view.x=sx-wx*k;view.y=sy-wy*k;req()}
+function toW(ev){const r=cv.getBoundingClientRect();return {x:(ev.clientX-r.left-view.x)/view.k,y:(ev.clientY-r.top-view.y)/view.k}}
+
+/* ---------- add / clipboard ---------- */
+function addNode(kind,x,y){
+  if(!D()||ro)return;pushUndo();const K=KINDS[kind];const d=D();
+  const n=N(kind,snap(x-K.w/2),snap(y-K.h/2),K.label==='사람'?'새 사용자':kind==='boundary'?'새 경계':kind==='node'?'새 배포 노드':'새 '+K.label);
+  if(kind==='boundary')n.scope=LEVELS[d.type].scope;
+  if(kind==='node')n.inst=1;
+  if(K.group)d.nodes.unshift(n);else d.nodes.push(n);
+  save();select({t:'n',id:n.id});
+  setTimeout(()=>{const i=document.querySelector('[data-f=name]');if(i){i.focus();i.select()}},0);
+}
+function inside(c,g){return c!==g&&c.x>=g.x&&c.y>=g.y&&c.x+c.w<=g.x+g.w&&c.y+c.h<=g.y+g.h}
+function copySel(){
+  if(sel?.t!=='n')return;const n=byId(sel.id);if(!n)return;
+  const set=[n,...D().nodes.filter(c=>KINDS[n.kind].group&&inside(c,n))];const ids=new Set(set.map(x=>x.id));
+  clip={nodes:JSON.parse(JSON.stringify(set)),edges:JSON.parse(JSON.stringify(D().edges.filter(e=>ids.has(e.from)&&ids.has(e.to))))};
+}
+function paste(){
+  if(!clip||!D()||ro)return;pushUndo();const map={};const d=D();
+  const ns=clip.nodes.map(n=>{const m=Object.assign({},n,{id:uid('n'),x:n.x+30,y:n.y+30});map[n.id]=m.id;return m});
+  ns.forEach(m=>KINDS[m.kind].group?d.nodes.unshift(m):d.nodes.push(m));
+  clip.edges.forEach(e=>d.edges.push(Object.assign({},e,{id:uid('e'),from:map[e.from],to:map[e.to]})));
+  clip={nodes:ns.map(n=>({...n})),edges:clip.edges.map(e=>({...e,from:map[e.from],to:map[e.to]}))};
+  save();select({t:'n',id:ns[0].id});
+}
+function delSel(){
+  if(!sel||ro)return;pushUndo();const d=D();
+  if(sel.t==='n'){d.nodes=d.nodes.filter(n=>n.id!==sel.id);d.edges=d.edges.filter(e=>e.from!==sel.id&&e.to!==sel.id)}
+  else d.edges=d.edges.filter(e=>e.id!==sel.id);
+  save();select(null);
+}
+
+/* ---------- pointer ---------- */
+let drag=null,space=false;
+function nodeAt(p,exclude){
+  let best=null;for(const n of D().nodes){if(n.id===exclude)continue;if(p.x>=n.x&&p.x<=n.x+n.w&&p.y>=n.y&&p.y<=n.y+n.h){if(!best||n.w*n.h<best.w*best.h)best=n}}return best;
+}
+cv.addEventListener('pointerdown',ev=>{
+  if(ev.button===2||!D())return;
+  cv.setPointerCapture(ev.pointerId);
+  const t=ev.target,p=toW(ev);
+  if(ev.button===1||space){drag={m:'pan',sx:ev.clientX,sy:ev.clientY,vx:view.x,vy:view.y};cv.classList.add('panning');return}
+  if(ro){const eg=t.closest('[data-eid]'),ng=t.closest('[data-id]');
+    if(eg)return select({t:'e',id:eg.dataset.eid});if(ng)return select({t:'n',id:ng.dataset.id});}
+  if(t.closest('[data-h]')){drag={m:'connect',id:sel.id,cur:p};return}
+  if(t.closest('[data-r]')){const n=byId(sel.id);drag={m:'resize',id:n.id,p,w:n.w,h:n.h,moved:false};return}
+  const eg=t.closest('[data-eid]');
+  if(eg){const id=eg.dataset.eid;if(sel?.t!=='e'||sel.id!==id)select({t:'e',id});drag={m:'bend',id,p,moved:false};return}
+  const ng=t.closest('[data-id]');
+  if(ng){const n=byId(ng.dataset.id);if(sel?.t!=='n'||sel.id!==n.id)select({t:'n',id:n.id});
+    const kids=KINDS[n.kind].group?D().nodes.filter(c=>inside(c,n)).map(c=>[c,c.x,c.y]):[];
+    drag={m:'move',id:n.id,p,x:n.x,y:n.y,kids,moved:false};return}
+  if(sel)select(null);
+  drag={m:'pan',sx:ev.clientX,sy:ev.clientY,vx:view.x,vy:view.y};cv.classList.add('panning');
+});
+cv.addEventListener('pointermove',ev=>{
+  if(!drag)return;const p=toW(ev);
+  if(drag.m==='pan'){view.x=drag.vx+ev.clientX-drag.sx;view.y=drag.vy+ev.clientY-drag.sy;return req()}
+  if(drag.m==='connect'){drag.cur=p;const o=nodeAt(p,drag.id);drag.over=o?o.id:null;return req()}
+  const dx=p.x-drag.p.x,dy=p.y-drag.p.y;
+  if(!drag.moved){if(Math.hypot(dx,dy)*view.k<3)return;pushUndo();drag.moved=true}
+  if(drag.m==='move'){const n=byId(drag.id);const nx=snap(drag.x+dx),ny=snap(drag.y+dy),ddx=nx-drag.x,ddy=ny-drag.y;n.x=nx;n.y=ny;for(const [c,x,y] of drag.kids){c.x=x+ddx;c.y=y+ddy}}
+  else if(drag.m==='resize'){const n=byId(drag.id);n.w=Math.max(120,snap(drag.w+dx));n.h=Math.max(80,snap(drag.h+dy))}
+  else if(drag.m==='bend'){const e=edgeById(drag.id);const g=edgeGeom(e,D(),autoOffsets(D()));if(g){const off=(p.x-g.base.x)*g.nx+(p.y-g.base.y)*g.ny;e.bend=Math.round(off*2-g.auto)}}
+  req();
+});
+function endDrag(ev){
+  if(!drag)return;cv.classList.remove('panning');
+  if(drag.m==='connect'){const o=nodeAt(toW(ev),drag.id);
+    if(o){pushUndo();const e={id:uid('e'),from:drag.id,to:o.id,label:'',tech:'',dash:true,bend:0};D().edges.push(e);drag=null;save();select({t:'e',id:e.id});setTimeout(()=>$('#elab')?.focus(),0);return}}
+  if(drag.moved){save();if(sel)renderProps()}
+  drag=null;req();
+  if(pendingSnap){const p=pendingSnap;pendingSnap=null;onDiagrams(...p)}
+}
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+cv.addEventListener('wheel',ev=>{ev.preventDefault();const r=cv.getBoundingClientRect();
+  if(ev.ctrlKey||ev.metaKey){
+    let dy=ev.deltaY*(ev.deltaMode===1?16:ev.deltaMode===2?400:1);
+    dy=Math.max(-60,Math.min(60,dy)); // one mouse notch ≈ 10%, trackpad pinch moves in small steps
+    smoothZoom(Math.exp(-dy*.0017),ev.clientX-r.left,ev.clientY-r.top);
+  }
+  else{view.x-=ev.deltaX;view.y-=ev.deltaY;req()}},{passive:false});
+cv.addEventListener('dragover',ev=>ev.preventDefault());
+cv.addEventListener('drop',ev=>{ev.preventDefault();const k=ev.dataTransfer.getData('text/c4');if(KINDS[k]){const p=toW(ev);addNode(k,p.x,p.y)}});
+$('#pal').addEventListener('dragstart',ev=>{const b=ev.target.closest('[data-k]');if(b){ev.dataTransfer.setData('text/c4',b.dataset.k);ev.dataTransfer.effectAllowed='copy'}});
+$('#pal').addEventListener('click',ev=>{const b=ev.target.closest('[data-k]');if(!b)return;const r=cv.getBoundingClientRect();addNode(b.dataset.k,(r.width/2-view.x)/view.k+Math.random()*40-20,(r.height/2-view.y)/view.k+Math.random()*40-20)});
+$('#zi').onclick=()=>{const r=cv.getBoundingClientRect();zoomAt(1.2,r.width/2,r.height/2)};
+$('#zo').onclick=()=>{const r=cv.getBoundingClientRect();zoomAt(1/1.2,r.width/2,r.height/2)};
+$('#zf').onclick=fit;
+$('#zl').onclick=ev=>{
+  ev.stopPropagation();if(menu)return closeMenu();
+  menu=document.createElement('div');menu.className='menu';menu.style.minWidth='150px';
+  menu.innerHTML=[25,50,75,100,125,150,200,300].map(z=>`<button data-z="${z}">${z}%${Math.round(view.k*100)===z?' ✓':''}</button>`).join('')+`<button data-z="fit">전체 보기</button>`;
+  const r=ev.currentTarget.getBoundingClientRect();document.body.append(menu);
+  menu.style.left=r.left+'px';menu.style.top=Math.max(8,r.top-menu.offsetHeight-6)+'px';
+  menu.onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;closeMenu();
+    if(b.dataset.z==='fit')return fit();
+    const c=cv.getBoundingClientRect();smoothZoom(+b.dataset.z/100/(zRun?zT:view.k),c.width/2,c.height/2)};
+};
+$('#undo').onclick=undo;$('#redo').onclick=redo;
+
+/* tabs */
+let menu=null;
+function closeMenu(){menu?.remove();menu=null}
+$('#tabs').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.id==='addTab'){ev.stopPropagation();if(menu)return closeMenu();
+    menu=document.createElement('div');menu.className='menu';
+    menu.innerHTML=Object.entries(LEVELS).map(([k,L])=>`<button data-t="${k}"><b>${L.tag}</b>${L.name} 다이어그램</button>`).join('');
+    const r=b.getBoundingClientRect();menu.style.left=Math.min(r.left,innerWidth-270)+'px';menu.style.top=r.bottom+6+'px';document.body.append(menu);
+    menu.onclick=e=>{const t=e.target.closest('[data-t]');if(!t)return;closeMenu();askCreate(t.dataset.t)};
+    return}
+  if(b.dataset.ren!=null)return askRename(+b.dataset.ren);
+  if(b.dataset.del!=null)return askDelete(+b.dataset.del);
+  if(b.dataset.i!=null&&+b.dataset.i!==S.cur){S.cur=+b.dataset.i;sel=null;save();renderAll();fit()}
+});
+$('#tabs').addEventListener('dblclick',ev=>{const b=ev.target.closest('[data-i]');if(b)askRename(+b.dataset.i)});
+
+/* modal */
+let mOnOk=null,mBack=null;
+function openModal({title,body,ok,danger,onOk,focus}){
+  mBack=document.activeElement;$('#mt').textContent=title;$('#mbody').innerHTML=body;
+  const okb=$('#mok');okb.textContent=ok;okb.className='btn '+(danger?'primary-danger':'primary');
+  mOnOk=onOk;$('#mov').classList.add('on');
+  setTimeout(()=>{const f=focus?$(focus):okb;f.focus();f.select?.()},0);
+}
+function closeModal(){$('#mov').classList.remove('on');mOnOk=null;mBack?.focus?.()}
+$('#mform').addEventListener('submit',ev=>{ev.preventDefault();const f=mOnOk;if(!f)return;if(f()!==false)closeModal()});
+$('#mcancel').onclick=closeModal;
+$('#mov').addEventListener('mousedown',ev=>{if(ev.target.id==='mov')closeModal()});
+const nameField=(v,lab='다이어그램 이름')=>`<label class="fld"><span>${lab}</span><input id="mname" maxlength="60" value="${esc(v)}" autocomplete="off"></label><p id="merr" style="color:#d6345f;margin:0;min-height:1em;font-size:13px"></p>`;
+function readName(){const v=$('#mname').value.trim();if(!v){$('#merr').textContent='이름을 입력해 주세요.';$('#mname').focus();return null}return v}
+function askCreate(type){
+  const L=LEVELS[type];
+  openModal({title:`새 ${L.name} 다이어그램`,body:nameField(L.name+(S.diagrams.some(d=>d.name===L.name)?' '+(S.diagrams.filter(d=>d.type===type).length+1):'')),ok:'만들기',focus:'#mname',
+    onOk:()=>{const n=readName();if(!n)return false;pushUndo();
+      S.diagrams.push({id:uid('d'),type,name:n,title:n,desc:'',nodes:[],edges:[]});S.cur=S.diagrams.length-1;sel=null;save();renderAll();fit()}});
+}
+function askRename(i){
+  const d=S.diagrams[i];
+  openModal({title:'다이어그램 이름 바꾸기',body:nameField(d.name)+`<label class="chk"><input type="checkbox" id="mtitle"${d.title===d.name||!d.title?' checked':''}>내보내기 제목도 같은 이름으로 바꾸기</label>`,ok:'저장',focus:'#mname',
+    onOk:()=>{const n=readName();if(!n)return false;pushUndo();if($('#mtitle').checked)d.title=n;d.name=n;save();renderTabs();if(i===S.cur&&!sel)renderProps()}});
+}
+function askDelete(i){
+  const d=S.diagrams[i],last=S.diagrams.length===1;
+  openModal({title:'다이어그램을 삭제할까요?',
+    body:`<p><b style="color:var(--ink)">${esc(d.name)}</b> 다이어그램과 그 안의 요소 ${d.nodes.length}개, 관계 ${d.edges.length}개가 삭제됩니다.${last?' 마지막 다이어그램이라 빈 L1 다이어그램이 새로 만들어집니다.':''} 삭제 후에는 실행 취소(Ctrl+Z)로만 되돌릴 수 있어요.</p>`,
+    ok:'삭제',danger:true,focus:'#mcancel',
+    onOk:()=>{pushUndo();S.diagrams.splice(i,1);
+      if(!S.diagrams.length)S.diagrams.push({id:uid('d'),type:'context',name:'시스템 컨텍스트',title:'시스템 컨텍스트',desc:'',nodes:[],edges:[]});
+      if(S.cur>i||S.cur>=S.diagrams.length)S.cur=Math.max(0,S.cur-1);
+      sel=null;save();renderAll();fit()}});
+}
+document.addEventListener('click',ev=>{if(menu&&!menu.contains(ev.target))closeMenu()});
+
+/* props */
+const props=$('#props');
+props.addEventListener('focusin',ev=>{if(ev.target.dataset.f)pushUndo()});
+props.addEventListener('input',ev=>{
+  const el=ev.target,f=el.dataset.f;if(!f)return;const d=D();
+  let v=el.type==='checkbox'?el.checked:el.value;
+  if(sel?.t==='n'){const n=byId(sel.id);
+    if(f==='inst')v=Math.max(1,parseInt(v)||1);
+    n[f]=v;if(f==='kind'||f==='ext')renderProps()}
+  else if(sel?.t==='e'){const e=edgeById(sel.id);e[f]=f==='dash'?v==='1':v}
+  else{if(f==='dname'){d.name=v;renderTabs()}else if(f==='ddesc')d.desc=v;else d[f]=v}
+  save();req();
+});
+props.addEventListener('change',ev=>{if(ev.target.tagName==='SELECT')ev.target.blur()});
+props.addEventListener('click',ev=>{
+  const a=ev.target.closest('[data-a]')?.dataset.a;if(!a)return;const d=D();
+  if(a==='del')delSel();
+  if(a==='dup'){copySel();paste()}
+  if(a==='flip'){pushUndo();const e=edgeById(sel.id);[e.from,e.to]=[e.to,e.from];save();req()}
+  if(a==='straight'){pushUndo();edgeById(sel.id).bend=0;save();req()}
+  if(a==='dupD'){pushUndo();const c=JSON.parse(JSON.stringify(d));c.id=uid('d');c.name+=' 사본';c.title=(c.title||'')+' 사본';S.diagrams.splice(S.cur+1,0,c);S.cur++;save();renderAll();fit()}
+  if(a==='delD')askDelete(S.cur);
+  if(a==='renD')askRename(S.cur);
+});
+
+/* keys */
+document.addEventListener('keydown',ev=>{
+  const tag=ev.target.tagName;const typing=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT';
+  if($('#mov').classList.contains('on')){if(ev.key==='Escape')closeModal();return}
+  if($('#ov').classList.contains('on')){if(ev.key==='Escape')closeX();return}
+  const mod=ev.ctrlKey||ev.metaKey;
+  if($('#pov').classList.contains('on')){if(ev.key==='Escape'&&PID)closeProjects();return}
+  if(mod&&ev.key.toLowerCase()==='s'){ev.preventDefault();flush();return}
+  if(mod&&ev.key.toLowerCase()==='z'&&!typing){ev.preventDefault();ev.shiftKey?redo():undo();return}
+  if(mod&&ev.key.toLowerCase()==='y'&&!typing){ev.preventDefault();redo();return}
+  if(typing)return;
+  if(ev.key===' '){space=true;ev.preventDefault();return}
+  if(!PID)return;
+  if(ev.key==='Delete'||ev.key==='Backspace'){if(sel){ev.preventDefault();delSel()}return}
+  if(ev.key==='Escape'){select(null);return}
+  if(mod&&ev.key.toLowerCase()==='c'){copySel();return}
+  if(mod&&ev.key.toLowerCase()==='v'){paste();return}
+  if(mod&&ev.key.toLowerCase()==='d'){ev.preventDefault();copySel();paste();return}
+  if(ro||!D())return;
+  if(sel?.t==='n'&&ev.key.startsWith('Arrow')){ev.preventDefault();pushUndo();const n=byId(sel.id),st=ev.shiftKey?50:GRID;
+    const dx={ArrowLeft:-st,ArrowRight:st}[ev.key]||0,dy={ArrowUp:-st,ArrowDown:st}[ev.key]||0;
+    const kids=KINDS[n.kind].group?D().nodes.filter(c=>inside(c,n)):[];[n,...kids].forEach(c=>{c.x+=dx;c.y+=dy});save();req()}
+});
+document.addEventListener('keyup',ev=>{if(ev.key===' ')space=false});
+
+/* ---------- export ---------- */
+let dl=null;
+(async()=>{try{if(window.claude&&window.claude.use)dl=await window.claude.use('downloads')}catch(e){dl=null}updNote()})();
+const LEG=[
+  ['person',false,'사람'],['person',true,'외부 사람'],['system',false,'소프트웨어 시스템'],['system',true,'외부 시스템'],
+  ['container',false,'컨테이너'],['container',true,'외부 컨테이너'],['browser',false,'웹 브라우저'],['browser',true,'외부 웹 브라우저'],['mobile',false,'모바일 앱'],['mobile',true,'외부 모바일 앱'],['database',false,'데이터베이스'],['database',true,'외부 데이터베이스'],['files',false,'파일 시스템'],['files',true,'외부 파일 시스템'],['queue',false,'메시지 큐'],['queue',true,'외부 메시지 큐'],
+  ['component',false,'컴포넌트'],['component',true,'외부 컴포넌트'],['infra',false,'인프라 노드'],['boundary',false,'경계'],['node',false,'배포 노드']];
+function legendItem(k,ext,label,x,y){
+  const K=KINDS[k],w=150,h=40;
+  if(k==='boundary')return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="none" stroke="#444" stroke-dasharray="6 4"/><text x="${x+w/2}" y="${y+25}" font-size="13" fill="#333" text-anchor="middle">${label}</text>`;
+  if(k==='node')return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#fff" stroke="#8a8a8a" stroke-width="1.5"/><text x="${x+w/2}" y="${y+25}" font-size="13" fill="#222" text-anchor="middle">${label}</text>`;
+  if(k==='edge')return `<path d="M${x+8},${y+20} L${x+w-8},${y+20}" stroke="#707070" stroke-width="1.6" stroke-dasharray="7 5" marker-end="url(#ar)"/><text x="${x+w/2}" y="${y+14}" font-size="12" fill="#333" text-anchor="middle">${label}</text>`;
+  const f=ext?K.ext:K.fill,tc=ext&&k==='component'?'#000':K.text,st=ext&&k!=='infra'?'#6f6f6f':K.stroke;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${k==='person'?16:k==='database'||k==='queue'||k==='mobile'?12:6}" fill="${f}" stroke="${st}"/><text x="${x+w/2}" y="${y+25}" font-size="13" font-weight="600" fill="${tc}" text-anchor="middle">${label}</text>`;
+}
+function exportSvg(){
+  const d=D(),o=S.xo,pad=40,b=bbox(d);
+  const W=Math.max(b.w+pad*2,o.legend?360:200);
+  const tl=o.title&&d.title?wrap(d.title,W-pad*2,24,700):[],dl_=o.title&&d.desc?wrap(d.desc,W-pad*2,14,400):[];
+  const tH=tl.length||dl_.length?tl.length*30+dl_.length*20+24:0;
+  let items=[];
+  if(o.legend){const used=new Set(d.nodes.map(n=>n.kind+(n.ext&&!KINDS[n.kind].group&&n.kind!=='infra'?'1':'0')));items=LEG.filter(([k,e])=>used.has(k+(e?'1':'0')));if(d.edges.length)items.push(['edge',false,'관계'])}
+  const cols=Math.max(1,Math.floor((W-pad*2+12)/162)),rows=Math.ceil(items.length/cols);
+  const lH=items.length?36+rows*52:0;
+  const H=pad+tH+b.h+(lH?28+lH:0)+pad;
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(W)}" height="${Math.ceil(H)}" viewBox="0 0 ${Math.ceil(W)} ${Math.ceil(H)}" font-family="${esc(FONT)}"><defs>${MARKERS}</defs>`;
+  if(o.bg==='white')s+=`<rect width="100%" height="100%" fill="#ffffff"/>`;
+  let y=pad;
+  tl.forEach(t=>{s+=`<text x="${pad}" y="${y+24}" font-size="24" font-weight="700" fill="#111">${esc(t)}</text>`;y+=30});
+  dl_.forEach(t=>{s+=`<text x="${pad}" y="${y+15}" font-size="14" fill="#555">${esc(t)}</text>`;y+=20});
+  s+=`<g transform="translate(${pad-b.x+(W-pad*2-b.w)/2},${pad+tH-b.y})">${diagramSvg(d,false)}</g>`;
+  if(items.length){let ly=pad+tH+b.h+28;s+=`<text x="${pad}" y="${ly+14}" font-size="14" font-weight="700" fill="#333">범례</text>`;ly+=36;
+    items.forEach(([k,e,l],i)=>s+=legendItem(k,e,l,pad+(i%cols)*162,ly+Math.floor(i/cols)*52))}
+  return {svg:s+'</svg>',w:Math.ceil(W),h:Math.ceil(H)};
+}
+function toPng(x){
+  return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const sc=S.xo.scale,c=document.createElement('canvas');c.width=x.w*sc;c.height=x.h*sc;const g=c.getContext('2d');g.scale(sc,sc);g.drawImage(img,0,0);c.toBlob(b=>b?res(b):rej(new Error('png')),'image/png')};img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(x.svg)});
+}
+let pUrl=null,cur=null;
+let pTok=0;
+async function refreshPrev(){
+  const tok=++pTok;cur=exportSvg();
+  if(pUrl){URL.revokeObjectURL(pUrl);pUrl=null}
+  if(S.xo.fmt==='png'){try{const b=await toPng(cur);if(tok!==pTok)return;pUrl=URL.createObjectURL(b);$('#pimg').src=pUrl}catch(e){$('#pimg').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(cur.svg)}}
+  else $('#pimg').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(cur.svg);
+}
+function syncOpts(){
+  const o=S.xo;
+  for(const [id,v] of [['#fmt',o.fmt],['#scl',String(o.scale)],['#bgs',o.bg]])$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  $('#scaleBox').style.display=o.fmt==='png'?'':'none';$('#xTitle').checked=o.title;$('#xLegend').checked=o.legend;
+}
+function updNote(){$('#xSave').disabled=!dl;$('#xNote').textContent=dl?'':'이 화면에서는 파일 저장을 쓸 수 없어요. 미리보기 이미지를 오른쪽 클릭(또는 길게 눌러) 저장하거나 SVG 코드를 복사하세요.'}
+const fname=ext=>(D().name||'diagram').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().replace(/\s+/g,'-')+'.'+ext;
+function openX(){select(null);syncOpts();updNote();$('#ov').classList.add('on');refreshPrev();$('#xClose').focus()}
+function closeX(){$('#ov').classList.remove('on');$('#exportBtn').focus()}
+$('#exportBtn').onclick=()=>{if(D())openX()};$('#xClose').onclick=closeX;
+$('#ov').addEventListener('click',ev=>{if(ev.target.id==='ov')closeX()});
+[['#fmt','fmt',v=>v],['#scl','scale',v=>+v],['#bgs','bg',v=>v]].forEach(([id,k,cv_])=>$(id).addEventListener('click',ev=>{const b=ev.target.closest('[data-v]');if(!b)return;S.xo[k]=cv_(b.dataset.v);save();syncOpts();refreshPrev()}));
+$('#xTitle').onchange=e=>{S.xo.title=e.target.checked;save();refreshPrev()};
+$('#xLegend').onchange=e=>{S.xo.legend=e.target.checked;save();refreshPrev()};
+$('#xSave').onclick=async()=>{
+  if(!dl)return;const x=exportSvg();const note=$('#xNote');
+  try{
+    const data=S.xo.fmt==='png'?await toPng(x):x.svg;
+    await dl.save({filename:fname(S.xo.fmt),data});note.textContent='저장했어요.';
+  }catch(e){note.textContent=e&&e.code==='declined'?'저장을 취소했어요.':e&&e.code==='rate_limited'?'잠시 후 다시 시도해 주세요.':'저장하지 못했어요. 미리보기 이미지를 직접 저장하거나 SVG 코드를 복사하세요.'}
+};
+$('#xCopy').onclick=async()=>{try{await navigator.clipboard.writeText(exportSvg().svg);$('#xNote').textContent='SVG 코드를 복사했어요.'}catch(e){$('#xNote').textContent='복사하지 못했어요.'}};
+
+/* ---------- empty / loading ---------- */
+let loadState='',slowT=0;
+function updEmpty(){
+  const e=$('#empty');let h='';
+  if(!PID)h=mode==='loading'||loadState==='projects'?`<b>프로젝트를 불러오는 중…</b>${loadState==='slow'?'<span>공유 저장소 응답이 늦어요. 잠시 후 다시 확인해 주세요.</span>':''}`:`<b>프로젝트를 열어 주세요</b><button class="btn primary" data-e="projects">프로젝트 목록</button>`;
+  else if(loadState==='loading'||loadState==='slow')h=`<b>다이어그램을 불러오는 중…</b>${loadState==='slow'?'<span>공유 저장소 응답이 늦어요. 연결되면 자동으로 나타납니다.</span>':''}`;
+  else if(!S.diagrams.length)h=`<b>이 프로젝트에는 다이어그램이 없어요</b>${ro?'':'<span>위쪽의 “+ 새 다이어그램”으로 추가하세요.</span>'}`;
+  e.innerHTML=h;e.hidden=!h;
+}
+$('#empty').addEventListener('click',ev=>{if(ev.target.closest('[data-e=projects]'))openProjects()});
+
+/* ---------- stores ---------- */
+function remoteStore(db){
+  const docs=s=>s.docs.map(d=>Object.assign(clone(d.data()||{}),{id:d.id}));
+  const dc=pid=>db.collection('projects/'+pid+'/diagrams');
+  return {
+    projects:(cb,err)=>db.collection('projects').onSnapshot(s=>cb(docs(s),s.metadata),err),
+    diagrams:(pid,cb,err)=>dc(pid).onSnapshot(s=>cb(docs(s),s.metadata),err),
+    setProject:(id,b)=>db.doc('projects/'+id).set(b),
+    updProject:(id,b)=>db.doc('projects/'+id).update(b),
+    delProject:id=>db.doc('projects/'+id).delete(),
+    setDiagram:(pid,id,b)=>dc(pid).doc(id).set(b),
+    delDiagram:(pid,id)=>dc(pid).doc(id).delete(),
+    listDiagrams:pid=>dc(pid).get().then(docs)
+  };
+}
+function localStore(){
+  let data=null;try{data=JSON.parse(localStorage.getItem(LKEY)||'null')}catch(e){}
+  data=data&&data.projects?data:{projects:{},diagrams:{}};
+  const L={p:[],d:{}};
+  const persist=()=>{try{localStorage.setItem(LKEY,JSON.stringify(data))}catch(e){}};
+  const listP=()=>Object.entries(data.projects).map(([id,v])=>Object.assign(clone(v),{id}));
+  const listD=pid=>Object.entries(data.diagrams[pid]||{}).map(([id,v])=>Object.assign(clone(v),{id}));
+  const emitP=()=>L.p.forEach(f=>f(listP(),{fromCache:false}));
+  const emitD=pid=>(L.d[pid]||[]).forEach(f=>f(listD(pid),{fromCache:false}));
+  const later=f=>setTimeout(f,0);
+  return {
+    projects(cb){L.p.push(cb);later(emitP);return()=>{L.p=L.p.filter(x=>x!==cb)}},
+    diagrams(pid,cb){(L.d[pid]=L.d[pid]||[]).push(cb);later(()=>emitD(pid));return()=>{L.d[pid]=L.d[pid].filter(x=>x!==cb)}},
+    async setProject(id,b){data.projects[id]=clone(b);persist();later(emitP)},
+    async updProject(id,b){if(data.projects[id]){Object.assign(data.projects[id],b);persist();later(emitP)}},
+    async delProject(id){delete data.projects[id];delete data.diagrams[id];persist();later(emitP)},
+    async setDiagram(pid,id,b){(data.diagrams[pid]=data.diagrams[pid]||{})[id]=clone(b);persist();later(()=>emitD(pid))},
+    async delDiagram(pid,id){if(data.diagrams[pid])delete data.diagrams[pid][id];persist();later(()=>emitD(pid))},
+    async listDiagrams(pid){return listD(pid)}
+  };
+}
+
+/* ---------- live sync ---------- */
+let unsubD=null,pendingSnap=null,firstD=true,projLoaded=false;
+function onProjects(list,meta){
+  PROJECTS=list.filter(p=>p&&typeof p.name==='string').sort((a,b)=>(b.updated||0)-(a.updated||0));
+  if(!meta.fromCache){projLoaded=true;if(loadState==='projects'||(!PID&&loadState==='slow'))loadState='';clearTimeout(slowT)}
+  if(PID&&!meta.fromCache&&!PROJECTS.some(p=>p.id===PID)){closeProject();openProjects('열려 있던 프로젝트가 삭제되었어요.')}
+  if(!PID&&projLoaded&&!projectsOpen()){
+    if(prefs.pid&&PROJECTS.some(p=>p.id===prefs.pid))openProject(prefs.pid);else openProjects();
+  }
+  renderTabs();updEmpty();if(projectsOpen())renderProjects();
+}
+function onDiagrams(list,meta){
+  if(drag){pendingSnap=[list,meta];return}
+  if(!meta.fromCache){clearTimeout(slowT);loadState=''}
+  const curId=D()?.id,oldNames=S.diagrams.map(d=>d.type+d.name).join('|');
+  list.sort((a,b)=>num(a.order,0)-num(b.order,0));
+  const local=new Map(S.diagrams.map((d,i)=>[d.id,[d,i]]));
+  const out=[],seen=new Set();let curChanged=false;
+  for(const r of list){
+    seen.add(r.id);const L=local.get(r.id);
+    const nd=cleanDiagram(r,true);nd.id=r.id;const rj=body(nd,num(r.order,0));
+    if(L){const lj=body(L[0],L[1]);
+      if(lj===rj){out.push(L[0]);lastSaved.set(r.id,rj)}
+      else if(lj!==lastSaved.get(r.id))out.push(L[0]); // unsaved local edits win; they are written next
+      else{out.push(nd);lastSaved.set(r.id,rj);if(r.id===curId)curChanged=true}
+    }else if(!lastSaved.has(r.id)){out.push(nd);lastSaved.set(r.id,rj)}
+  }
+  for(const [id,[d]] of local){
+    if(seen.has(id))continue;
+    if(!lastSaved.has(id)||body(d,local.get(id)[1])!==lastSaved.get(id))out.push(d); // new or edited locally: keep
+    else if(!meta.fromCache)lastSaved.delete(id); // deleted by someone else
+    else out.push(d);
+  }
+  S.diagrams=out;
+  let ci=out.findIndex(d=>d.id===(firstD?prefs.cur[PID]:curId));
+  if(ci<0)ci=Math.min(S.cur,Math.max(0,out.length-1));
+  const switched=out[ci]?.id!==curId;S.cur=Math.max(0,ci);
+  if(curChanged&&sel&&!(sel.t==='n'?byId(sel.id):edgeById(sel.id)))sel=null;
+  if(switched)sel=null;
+  if(oldNames!==out.map(d=>d.type+d.name).join('|')||switched){renderTabs();renderPal()}
+  if(!props.contains(document.activeElement))renderProps();
+  setHint();draw();
+  if(firstD&&out.length){firstD=false;requestAnimationFrame(fit)}else if(switched&&out.length)requestAnimationFrame(fit);
+  if(!meta.fromCache&&!flushing&&S.diagrams.every((d,i)=>body(d,i)===lastSaved.get(d.id)))setStatus('saved');
+}
+async function openProject(pid){
+  if(PID&&PID!==pid)await flush();
+  unsubD?.();unsubD=null;pendingSnap=null;
+  PID=pid;prefs.pid=pid;savePrefs();
+  S.diagrams=[];S.cur=0;sel=null;lastSaved=new Map();undoS.length=0;redoS.length=0;updUndo();firstD=true;
+  loadState='loading';clearTimeout(slowT);slowT=setTimeout(()=>{if(loadState==='loading'){loadState='slow';updEmpty()}},10000);
+  closeProjects(true);renderAll();setStatus('idle');
+  unsubD=store.diagrams(pid,onDiagrams,e=>{loadState='';setStatus('error','연결이 끊어졌어요 · 새로고침해 주세요');updEmpty()});
+}
+function closeProject(){unsubD?.();unsubD=null;clearTimeout(stT);PID=null;S.diagrams=[];S.cur=0;sel=null;lastSaved=new Map();undoS.length=0;redoS.length=0;updUndo();renderAll();setStatus('idle')}
+
+/* ---------- projects panel ---------- */
+const projectsOpen=()=>$('#pov').classList.contains('on');
+function fmtTime(t){if(!t)return '';try{return new Date(t).toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+function legacyDiagrams(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null');return o&&Array.isArray(o.diagrams)&&o.diagrams.length&&!prefs.legacyDone?o.diagrams:null}catch(e){return null}}
+function renderProjects(){
+  const can=!ro;
+  $('#pclose').hidden=!PID;$('#pnew').disabled=!can;$('#pimp').disabled=!can;
+  const leg=legacyDiagrams();
+  let h='';
+  if(!projLoaded&&!PROJECTS.length)h=`<div class="pempty">프로젝트를 불러오는 중…</div>`;
+  else if(!PROJECTS.length)h=`<div class="pempty"><b style="color:var(--ink);font-size:16px">아직 프로젝트가 없어요</b><p>새 프로젝트를 만들거나 예시 프로젝트로 시작해 보세요.</p><div class="row"><button class="btn primary" data-pa="new">새 프로젝트</button><button class="btn" data-pa="sample">예시 프로젝트로 시작</button>${leg?'<button class="btn" data-pa="legacy">이 브라우저의 기존 다이어그램 가져오기</button>':''}</div></div>`;
+  else{
+    h=PROJECTS.map(p=>`<div class="prow${p.id===PID?' cur':''}"><button class="popen" data-open="${esc(p.id)}"><b>${esc(p.name)}${p.id===PID?'<i>열려 있음</i>':''}</b>${p.desc?`<span>${esc(p.desc)}</span>`:''}<em>${esc(fmtTime(p.updated))} 수정</em></button>
+      <div class="pacts"><button class="btn sm" data-pr="${esc(p.id)}"${can?'':' disabled'}>이름·설명</button><button class="btn sm" data-pd="${esc(p.id)}"${can?'':' disabled'}>복제</button><button class="btn sm" data-pb="${esc(p.id)}">JSON 백업</button><button class="btn sm danger" data-px="${esc(p.id)}"${can?'':' disabled'}>삭제</button></div></div>`).join('');
+    if(leg&&can)h+=`<div class="pempty"><div class="row"><button class="btn" data-pa="legacy">이 브라우저의 기존 다이어그램을 새 프로젝트로 가져오기</button></div></div>`;
+  }
+  $('#plist').innerHTML=h;
+  $('#pmode').textContent=mode==='shared'?'팀 공유 저장소에 저장됩니다. 이 페이지를 공유받은 사람은 같은 프로젝트를 보고, 편집 권한이 있으면 함께 고칠 수 있어요. 같은 다이어그램을 동시에 고치면 마지막에 저장한 내용이 남습니다.':
+    mode==='local'?'공유 저장소에 연결되지 않아 이 브라우저에만 저장하고 있어요. 다른 기기로 옮기려면 JSON 백업을 쓰세요.':'';
+}
+function openProjects(note){if(menu)closeMenu();$('#pnote').textContent=note||'';$('#pov').classList.add('on');renderProjects();setTimeout(()=>($('#pclose').hidden?$('#pnew'):$('#pclose')).focus(),0)}
+function closeProjects(force){if(!PID&&!force)return;$('#pov').classList.remove('on')}
+$('#projBtn').onclick=()=>openProjects();
+$('#pclose').onclick=()=>closeProjects();
+$('#pov').addEventListener('mousedown',ev=>{if(ev.target.id==='pov')closeProjects()});
+const pnote=t=>{$('#pnote').textContent=t};
+function uniqueName(n){let x=n,i=2;while(PROJECTS.some(p=>p.name===x))x=`${n} ${i++}`;return x}
+async function createProject(name,desc,diagrams){
+  const pid=uid('p'),now=Date.now();
+  pnote('만드는 중…');
+  try{
+    await w(()=>store.setProject(pid,{name,desc:desc||'',created:now,updated:now}));
+    for(let i=0;i<diagrams.length;i++){const d=diagrams[i];await w(()=>store.setDiagram(pid,d.id,JSON.parse(body(d,i))))}
+    pnote('');openProject(pid);
+  }catch(e){const c=e&&e.code;pnote(c==='invalid_argument'?'이 페이지에서 편집 권한이 없어 프로젝트를 만들 수 없어요.':c==='quota_exceeded'?'저장 공간이 가득 차서 만들지 못했어요.':'프로젝트를 만들지 못했어요. 잠시 후 다시 시도해 주세요.');if(c==='invalid_argument')setRO(true)}
+}
+const blankDiagram=name=>({id:uid('d'),type:'context',name:'시스템 컨텍스트',title:name+' — 시스템 컨텍스트',desc:'',nodes:[],edges:[]});
+async function projectDiagrams(pid){
+  if(pid===PID){await flush();return clone(S.diagrams)}
+  const l=await store.listDiagrams(pid);l.sort((a,b)=>num(a.order,0)-num(b.order,0));
+  return l.map(r=>{const d=cleanDiagram(r,true);d.id=r.id;return d});
+}
+function askNewProject(){
+  openModal({title:'새 프로젝트',body:nameField(uniqueName('새 프로젝트'),'프로젝트 이름')+`<label class="fld"><span>설명 (선택)</span><textarea id="mdesc" placeholder="예: 쇼핑몰 리뉴얼 아키텍처"></textarea></label>
+    <label class="chk"><input type="radio" name="mstart" value="blank" checked>빈 L1 다이어그램으로 시작</label><label class="chk"><input type="radio" name="mstart" value="sample">예시(쇼핑몰) 다이어그램 4개로 시작</label>`,
+    ok:'만들기',focus:'#mname',onOk:()=>{const n=readName();if(!n)return false;const desc=$('#mdesc').value.trim();
+      const start=document.querySelector('[name=mstart]:checked').value;createProject(n,desc,start==='sample'?sample().diagrams:[blankDiagram(n)])}});
+}
+function askEditProject(pid){
+  const p=PROJECTS.find(x=>x.id===pid);if(!p)return;
+  openModal({title:'프로젝트 이름·설명',body:nameField(p.name,'프로젝트 이름')+`<label class="fld"><span>설명 (선택)</span><textarea id="mdesc">${esc(p.desc||'')}</textarea></label>`,ok:'저장',focus:'#mname',
+    onOk:()=>{const n=readName();if(!n)return false;w(()=>store.updProject(pid,{name:n,desc:$('#mdesc').value.trim(),updated:Date.now()})).catch(e=>pnote('저장하지 못했어요.'))}});
+}
+function askDeleteProject(pid){
+  const p=PROJECTS.find(x=>x.id===pid);if(!p)return;
+  const cnt=pid===PID?` 다이어그램 ${S.diagrams.length}개를 포함해`:' 안의 모든 다이어그램을 포함해';
+  openModal({title:'프로젝트를 삭제할까요?',body:`<p><b style="color:var(--ink)">${esc(p.name)}</b> 프로젝트가${cnt} 삭제됩니다.${mode==='shared'?' 이 페이지를 공유받은 모든 사람에게서 사라져요.':''} <b style="color:#d6345f">삭제한 프로젝트는 되돌릴 수 없어요.</b> 필요하면 먼저 “JSON 백업”을 받아 두세요.</p>`,
+    ok:'프로젝트 삭제',danger:true,focus:'#mcancel',onOk:()=>{deleteProject(pid)}});
+}
+async function deleteProject(pid){
+  pnote('삭제하는 중…');
+  try{
+    const wasOpen=pid===PID;if(wasOpen)closeProject();
+    const l=await store.listDiagrams(pid);
+    for(const d of l)await w(()=>store.delDiagram(pid,d.id));
+    await w(()=>store.delProject(pid));
+    if(prefs.pid===pid){prefs.pid=null;delete prefs.cur[pid];savePrefs()}
+    pnote('');if(!projectsOpen())openProjects();
+  }catch(e){pnote(e&&e.code==='invalid_argument'?'편집 권한이 없어 삭제하지 못했어요.':'삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')}
+}
+async function duplicateProject(pid){
+  const p=PROJECTS.find(x=>x.id===pid);if(!p)return;pnote('복제하는 중…');
+  try{const ds=await projectDiagrams(pid);createProject(uniqueName(p.name+' 사본'),p.desc||'',ds)}catch(e){pnote('복제하지 못했어요.')}
+}
+const safeName=n=>(n||'project').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().replace(/\s+/g,'-')||'project';
+async function backupProject(pid){
+  const p=PROJECTS.find(x=>x.id===pid);if(!p)return;
+  try{
+    const ds=await projectDiagrams(pid);
+    const json=JSON.stringify({format:'c4-studio-project',version:1,exportedAt:new Date().toLocaleString('sv-SE').replace(' ','T'),project:{name:p.name,desc:p.desc||''},diagrams:ds},null,2);
+    if(dl){try{await dl.save({filename:safeName(p.name)+'.json',data:json});pnote('');return}catch(e){if(e&&e.code==='declined'){pnote('저장을 취소했어요.');return}}}
+    await navigator.clipboard.writeText(json);pnote('파일 저장을 쓸 수 없어 JSON을 클립보드에 복사했어요. 텍스트 파일(.json)로 붙여넣어 보관하세요.');
+  }catch(e){pnote('백업하지 못했어요.')}
+}
+$('#pimp').addEventListener('change',async ev=>{
+  const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;
+  try{
+    const o=JSON.parse(await f.text());
+    const list=Array.isArray(o)?o:Array.isArray(o.diagrams)?o.diagrams:null;
+    if(!list||!list.length)throw new Error('format');
+    const ds=list.map(r=>cleanDiagram(r||{},true));
+    const seenIds=new Set();ds.forEach(d=>{if(seenIds.has(d.id))d.id=uid('d');seenIds.add(d.id)});
+    const name=uniqueName(String(o.project?.name||f.name.replace(/\.json$/i,'')||'가져온 프로젝트').slice(0,60));
+    createProject(name,String(o.project?.desc||''),ds);
+  }catch(e){pnote('C4 스튜디오 프로젝트 JSON 파일이 아니에요. “JSON 백업”으로 받은 파일을 선택해 주세요.')}
+});
+$('#pnew').onclick=askNewProject;
+$('#plist').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.open)return d.open===PID?closeProjects():openProject(d.open);
+  if(d.pr)return askEditProject(d.pr);
+  if(d.pd)return duplicateProject(d.pd);
+  if(d.pb)return backupProject(d.pb);
+  if(d.px)return askDeleteProject(d.px);
+  if(d.pa==='new')return askNewProject();
+  if(d.pa==='sample')return createProject(uniqueName('쇼핑몰 예시'),'C4 모델 예시 프로젝트',sample().diagrams);
+  if(d.pa==='legacy'){const l=legacyDiagrams();if(l){prefs.legacyDone=true;savePrefs();createProject(uniqueName('내 다이어그램'),'이 브라우저에 있던 다이어그램',l.map(r=>cleanDiagram(r,true)))}}
+});
+
+/* ---------- boot ---------- */
+updUndo();renderAll();
+addEventListener('resize',()=>req());
+addEventListener('pagehide',()=>{flush()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+if(document.fonts)document.fonts.ready.then(()=>req());
+(async()=>{
+  let db=null;
+  if(window.claude&&window.claude.use){
+    slowT=setTimeout(()=>{if(mode==='loading'){loadState='slow';updEmpty()}},10000);
+    try{db=await window.claude.use('db')}catch(e){db=null}
+  }
+  store=db?remoteStore(db):localStore();mode=db?'shared':'local';
+  loadState='projects';clearTimeout(slowT);slowT=setTimeout(()=>{if(loadState==='projects'){loadState='slow';updEmpty()}},10000);
+  showBanner();updEmpty();
+  store.projects(onProjects,e=>{loadState='';projLoaded=true;openProjects('공유 저장소에 연결하지 못했어요. 페이지를 새로고침해 주세요.')});
+})();
+}
+</script>
+</body>
+</html>
