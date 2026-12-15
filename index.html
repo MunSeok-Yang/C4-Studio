@@ -366,9 +366,11 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
       <div class="atabs" role="tablist"><button type="button" role="tab" data-amode="login" aria-selected="true">로그인</button><button type="button" role="tab" data-amode="signup" aria-selected="false">회원가입</button></div>
       <p class="anote" id="aNote" hidden></p>
       <h1 id="authT">로그인</h1>
-      <p id="aSub">이메일과 비밀번호로 로그인하세요.</p>
+      <p id="aSub">아이디 또는 이메일과 비밀번호로 로그인하세요.</p>
+      <div class="akind" id="aKind" hidden role="radiogroup" aria-label="가입 방식"><button type="button" role="radio" data-akind="id" aria-checked="true">아이디로 가입</button><button type="button" role="radio" data-akind="email" aria-checked="false">이메일로 가입</button></div>
       <label class="fld" id="aNameF" hidden><span>이름</span><input id="aName" autocomplete="name" maxlength="40"></label>
-      <label class="fld"><span>이메일</span><input type="email" id="aEmail" autocomplete="username" required></label>
+      <label class="fld"><span id="aEmailL">아이디 또는 이메일</span><input type="text" id="aEmail" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <p class="ahint" id="aIdHint" hidden>영어 소문자·숫자·<b>. _ -</b> 4~20자. 가입 후 계정 메뉴에서 복구 이메일을 등록해 두면 비밀번호를 잊어도 찾을 수 있어요.</p>
       <label class="fld"><span>비밀번호</span><input type="password" id="aPw" autocomplete="current-password" required></label>
       <label class="fld" id="aPw2F" hidden><span>비밀번호 확인</span><input type="password" id="aPw2" autocomplete="new-password"></label>
       <button class="btn primary" type="submit" id="aGo">로그인</button>
@@ -397,6 +399,10 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
 .atabs{display:flex;background:var(--field);border-radius:10px;padding:4px;margin-bottom:18px}
 .atabs button{flex:1;border:0;background:none;border-radius:7px;min-height:40px;font-weight:600;color:var(--mute)}
 .atabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px #0a254022}
+.akind{display:flex;gap:8px;margin:0 0 14px}
+.akind button{flex:1;min-height:38px;border:1px solid var(--line);background:var(--panel);border-radius:8px;font-weight:600;color:var(--mute);font-size:14px}
+.akind button[aria-checked=true]{border-color:var(--sea);color:var(--sea);background:#8fd3ff22}
+.ahint{margin:-6px 0 12px;font-size:13px;color:var(--mute);line-height:1.5;word-break:keep-all}
 .anote{background:#ff5c8a1a;border:1px solid #ff5c8a55;border-radius:10px;padding:10px 12px;font-size:14px;margin:0 0 14px}
 .teambar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px}
 .teambar label{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);font-weight:600}
@@ -1586,8 +1592,8 @@ function firebaseStore(fs,tid,onlyPid){
     listDiagrams:pid=>Dc(pid).get().then(docs)
   };
 }
-const AUTH_ERR={'auth/invalid-credential':'이메일 또는 비밀번호가 맞지 않아요.','auth/wrong-password':'이메일 또는 비밀번호가 맞지 않아요.','auth/user-not-found':'이메일 또는 비밀번호가 맞지 않아요.',
-  'auth/invalid-login-credentials':'이메일 또는 비밀번호가 맞지 않아요.','auth/invalid-email':'이메일 형식이 올바르지 않아요.','auth/missing-password':'비밀번호를 입력해 주세요.',
+const AUTH_ERR={'auth/invalid-credential':'아이디(이메일) 또는 비밀번호가 맞지 않아요.','auth/wrong-password':'아이디(이메일) 또는 비밀번호가 맞지 않아요.','auth/user-not-found':'아이디(이메일) 또는 비밀번호가 맞지 않아요.',
+  'auth/invalid-login-credentials':'아이디(이메일) 또는 비밀번호가 맞지 않아요.','auth/invalid-email':'이메일 형식이 올바르지 않아요.','auth/missing-password':'비밀번호를 입력해 주세요.',
   'auth/too-many-requests':'시도가 너무 많아요. 잠시 후 다시 시도해 주세요.','auth/network-request-failed':'네트워크에 연결할 수 없어요.','auth/user-disabled':'사용이 중지된 계정이에요. 운영자에게 문의하세요.',
   'auth/weak-password':'비밀번호는 6자 이상이어야 해요.','auth/email-already-in-use':'이미 가입된 이메일이에요. 로그인해 주세요.','auth/requires-recent-login':'보안을 위해 다시 로그인한 뒤 시도해 주세요.',
   'auth/operation-not-allowed':'Firebase 콘솔에서 이 로그인 방식을 사용 설정해 주세요.','auth/admin-restricted-operation':'보기 전용 링크를 쓰려면 운영자가 Firebase에서 익명 로그인을 켜야 해요.',
@@ -1595,50 +1601,87 @@ const AUTH_ERR={'auth/invalid-credential':'이메일 또는 비밀번호가 맞�
 const authMsg=e=>AUTH_ERR[e&&e.code]||('문제가 생겼어요'+(e&&e.code?` (${e.code})`:'')+'. 잠시 후 다시 시도해 주세요.');
 function aMsg(t,ok){const m=$('#aMsg');m.textContent=t||'';m.className='amsg'+(t?ok?' ok':' err':'')}
 function authView(v){$('#authForm').hidden=v!=='form';$('#authWait').hidden=v!=='wait';$('#authDenied').hidden=v!=='denied'}
-let authMode='login';
+let authMode='login',authKind='id';
+/* ID accounts: Firebase still needs an email, so an ID becomes <id>@id.c4-studio.local (never mailed) */
+const IDD='@id.c4-studio.local',ID_RE=/^[a-z0-9._-]{4,20}$/;
+const idEm=id=>id+IDD,isIdEm=e=>typeof e==='string'&&e.endsWith(IDD),who=e=>isIdEm(e)?e.slice(0,-IDD.length):(e||'');
+const IDS=id=>fb.fs.collection('ids').doc(id);
 function setAuthMode(m){
   authMode=m;const su=m==='signup';
   document.querySelectorAll('[data-amode]').forEach(b=>b.setAttribute('aria-selected',b.dataset.amode===m));
   $('#authT').textContent=su?'회원가입':'로그인';
-  $('#aSub').textContent=su?'가입한 뒤 팀을 만들거나, 팀장에게 받은 링크로 팀 가입을 요청할 수 있어요.':'이메일과 비밀번호로 로그인하세요.';
-  $('#aNameF').hidden=!su;$('#aPw2F').hidden=!su;$('#aReset').hidden=su;
-  $('#aPw').autocomplete=su?'new-password':'current-password';$('#aGo').textContent=su?'가입하기':'로그인';aMsg('');
+  $('#aSub').textContent=su?'가입한 뒤 팀을 만들거나, 팀장에게 받은 링크로 팀 가입을 요청할 수 있어요.':'아이디 또는 이메일과 비밀번호로 로그인하세요.';
+  $('#aNameF').hidden=!su;$('#aPw2F').hidden=!su;$('#aReset').hidden=su;$('#aKind').hidden=!su;
+  $('#aPw').autocomplete=su?'new-password':'current-password';$('#aGo').textContent=su?'가입하기':'로그인';aMsg('');setAuthKind(authKind);
+}
+function setAuthKind(k){
+  authKind=k;const su=authMode==='signup';
+  document.querySelectorAll('[data-akind]').forEach(b=>b.setAttribute('aria-checked',b.dataset.akind===k));
+  $('#aEmailL').textContent=!su?'아이디 또는 이메일':k==='id'?'아이디':'이메일';
+  $('#aEmail').type=su&&k==='email'?'email':'text';$('#aIdHint').hidden=!(su&&k==='id');
 }
 document.querySelectorAll('[data-amode]').forEach(b=>b.onclick=()=>setAuthMode(b.dataset.amode));
+document.querySelectorAll('[data-akind]').forEach(b=>b.onclick=()=>{setAuthKind(b.dataset.akind);aMsg('')});
 function showAuth(note,modeHint){
   if(menu)closeMenu();$('#home').hidden=true;['#pov','#adm','#tm'].forEach(x=>$(x).classList.remove('on'));$('#auth').classList.add('on');
   authView(!fb.auth||fb.user===undefined?'wait':fb.blocked?'denied':'form');
-  if(fb.blocked)$('#adEmail').textContent=fb.email;
+  if(fb.blocked)$('#adEmail').textContent=who(fb.email);
   $('#aNote').hidden=!note;$('#aNote').textContent=note||'';
   if(modeHint)setAuthMode(modeHint);
   setTimeout(()=>{if(!$('#authForm').hidden)(authMode==='signup'?$('#aName'):$('#aEmail')).focus({preventScroll:true})},0);
 }
+// ID login: the ID's own address first; if the user later registered a recovery email, the account now uses that address
+async function signInId(id,pw){
+  try{return await fb.auth.signInWithEmailAndPassword(idEm(id),pw)}
+  catch(e){
+    if(!/invalid-credential|invalid-login-credentials|user-not-found|wrong-password/.test(e&&e.code||''))throw e;
+    let d=null;try{d=await IDS(id).get()}catch(_){}
+    const alt=d&&d.exists?[d.data().email,d.data().pending].filter(Boolean):[];
+    for(const em of alt){try{return await fb.auth.signInWithEmailAndPassword(em,pw)}catch(_){}}
+    throw e;
+  }
+}
 $('#authForm').addEventListener('submit',async ev=>{
-  ev.preventDefault();const em=$('#aEmail').value.trim(),pw=$('#aPw').value;
-  if(!em||!pw)return aMsg('이메일과 비밀번호를 입력해 주세요.');
+  ev.preventDefault();const raw=$('#aEmail').value.trim().toLowerCase(),pw=$('#aPw').value;
+  const su=authMode==='signup',useId=su?authKind==='id':!raw.includes('@');
+  if(!raw||!pw)return aMsg(su?(useId?'아이디와 비밀번호를 입력해 주세요.':'이메일과 비밀번호를 입력해 주세요.'):'아이디(이메일)와 비밀번호를 입력해 주세요.');
+  if(useId&&!ID_RE.test(raw))return aMsg(su?'아이디는 영어 소문자·숫자·. _ - 로 4~20자여야 해요.':'아이디(이메일) 또는 비밀번호가 맞지 않아요.');
+  if(!useId&&isIdEm(raw))return aMsg('이 주소는 쓸 수 없어요.');
   $('#aGo').disabled=true;
   try{
-    if(authMode==='signup'){
+    if(su){
       const name=$('#aName').value.trim();
       if(!name){$('#aGo').disabled=false;return aMsg('이름을 입력해 주세요.')}
       if(pw.length<6){$('#aGo').disabled=false;return aMsg('비밀번호는 6자 이상이어야 해요.')}
       if(pw!==$('#aPw2').value){$('#aGo').disabled=false;return aMsg('두 비밀번호가 서로 달라요.')}
       aMsg('가입하는 중…',true);
+      if(useId){
+        let taken=false;try{taken=(await IDS(raw).get()).exists}catch(e){}
+        if(taken){$('#aGo').disabled=false;return aMsg('이미 사용 중인 아이디예요.')}
+      }
       pendingName=name;
-      const cr=await fb.auth.createUserWithEmailAndPassword(em,pw);
+      const cr=await fb.auth.createUserWithEmailAndPassword(useId?idEm(raw):raw,pw).catch(e=>{if(useId&&e&&e.code==='auth/email-already-in-use')e={code:'id-taken'};throw e});
       try{await cr.user.updateProfile({displayName:name})}catch(e){}
-      try{await cr.user.sendEmailVerification({url:siteUrl()+(LINK?`?team=${LINK.tid}&key=${LINK.key}`:'')})}catch(e){try{await cr.user.sendEmailVerification()}catch(e2){}}
+      if(!useId){try{await cr.user.sendEmailVerification({url:siteUrl()+(LINK?`?team=${LINK.tid}&key=${LINK.key}`:'')})}catch(e){try{await cr.user.sendEmailVerification()}catch(e2){}}}
     }else{
       aMsg('로그인하는 중…',true);
-      await fb.auth.signInWithEmailAndPassword(em,pw);
+      if(useId)await signInId(raw,pw);else await fb.auth.signInWithEmailAndPassword(raw,pw);
     }
     $('#aPw').value='';$('#aPw2').value='';aMsg('');
-  }catch(e){aMsg(authMsg(e))}finally{$('#aGo').disabled=false}
+  }catch(e){aMsg(e&&e.code==='id-taken'?'이미 사용 중인 아이디예요.':authMsg(e))}finally{$('#aGo').disabled=false}
 });
 let pendingName='';
 $('#aReset').onclick=async()=>{
-  const em=$('#aEmail').value.trim();if(!em){aMsg('비밀번호를 재설정할 이메일을 위 칸에 입력해 주세요.');return $('#aEmail').focus()}
-  try{await sendResetMail(em);aMsg('가입된 계정이면 비밀번호 재설정 메일을 보냈어요. 메일함(스팸함 포함)을 확인해 주세요.',true)}catch(e){aMsg(authMsg(e))}
+  const v=$('#aEmail').value.trim().toLowerCase();if(!v){aMsg('비밀번호를 찾을 아이디 또는 이메일을 위 칸에 입력해 주세요.');return $('#aEmail').focus()}
+  try{
+    if(!v.includes('@')){
+      let d=null;try{d=ID_RE.test(v)?await IDS(v).get():null}catch(e){}
+      const em=d&&d.exists&&d.data().email;
+      if(!em)return aMsg('복구 이메일을 등록하지 않은 아이디는 비밀번호를 찾을 수 없어요. 운영자에게 문의해 주세요.');
+      await sendResetMail(em);return aMsg('등록된 복구 이메일로 비밀번호 재설정 메일을 보냈어요. 메일함(스팸함 포함)을 확인해 주세요.',true);
+    }
+    await sendResetMail(v);aMsg('가입된 계정이면 비밀번호 재설정 메일을 보냈어요. 메일함(스팸함 포함)을 확인해 주세요.',true)
+  }catch(e){aMsg(authMsg(e))}
 };
 $('#adOut').onclick=()=>signOut();
 async function signOut(){try{await flush()}catch(e){}sessionStorage.removeItem('c4join');try{await fb.auth.signOut()}catch(e){}}
@@ -1651,17 +1694,17 @@ async function sendResetMail(email){
 /* account menu */
 function renderAcct(){
   const on=mode==='firebase'&&fb.member;
-  for(const id of ['#acctBtn','#pAcct','#admAcct','#tmAcct']){const b=$(id);b.hidden=!on;b.textContent=on?(fb.name||fb.email||'?')[0].toUpperCase():'';b.title=on?fb.email:''}
+  for(const id of ['#acctBtn','#pAcct','#admAcct','#tmAcct']){const b=$(id);b.hidden=!on;b.textContent=on?(fb.name||who(fb.email)||'?')[0].toUpperCase():'';b.title=on?who(fb.email):''}
 }
 function openAcct(btn){
   if(menu)return closeMenu();
   menu=document.createElement('div');menu.className='menu amenu';menu.setAttribute('role','menu');
-  menu.innerHTML=`<p><b title="${esc(fb.email)}">${esc(fb.name||fb.email)}</b>${esc(fb.email)}${fb.admin?' · 운영자':''}</p><hr>${fb.admin?'<button data-am="admin">사용자 관리</button>':''}<button data-am="pw">비밀번호 변경</button><button data-am="out">로그아웃</button><hr><button data-am="bye" style="color:#d6345f">회원 탈퇴</button>`;
+  menu.innerHTML=`<p><b title="${esc(who(fb.email))}">${esc(fb.name||who(fb.email))}</b>${fb.loginId?'아이디 ':''}${esc(who(fb.email))}${fb.admin?' · 운영자':''}</p><hr>${fb.admin?'<button data-am="admin">사용자 관리</button>':''}${fb.loginId?'<button data-am="rec">복구 이메일</button>':''}<button data-am="pw">비밀번호 변경</button><button data-am="out">로그아웃</button><hr><button data-am="bye" style="color:#d6345f">회원 탈퇴</button>`;
   menu.style.left='0px';menu.style.top='0px';document.body.append(menu);const r=btn.getBoundingClientRect();
   menu.style.width=Math.min(menu.offsetWidth+2,innerWidth-16)+'px';
   menu.style.left=Math.max(8,Math.min(r.right-menu.offsetWidth,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=r.bottom+6+'px';
   menu.onclick=e=>{e.stopPropagation();const a=e.target.closest('[data-am]')?.dataset.am;if(!a)return;closeMenu();
-    if(a==='admin')openAdmin();if(a==='pw')askPassword();if(a==='out')signOut();if(a==='bye')askWithdraw()};
+    if(a==='admin')openAdmin();if(a==='rec')askRecovery();if(a==='pw')askPassword();if(a==='out')signOut();if(a==='bye')askWithdraw()};
 }
 for(const id of ['#acctBtn','#pAcct','#admAcct','#tmAcct'])$(id).onclick=ev=>{ev.stopPropagation();openAcct(ev.currentTarget)};
 function askPassword(){
@@ -1675,10 +1718,35 @@ function askPassword(){
       if(n1!==n2)return er.textContent='새 비밀번호가 서로 달라요.',false;
       er.textContent='변경하는 중…';$('#mok').disabled=true;
       (async()=>{try{
-        const cred=firebase.auth.EmailAuthProvider.credential(fb.email,cur);
+        const cred=firebase.auth.EmailAuthProvider.credential(fb.user.email,cur);
         await fb.user.reauthenticateWithCredential(cred);await fb.user.updatePassword(n1);
         $('#mok').disabled=false;closeModal();setStatus('idle','비밀번호를 바꿨어요');
       }catch(e){$('#mok').disabled=false;er.textContent=authMsg(e)}})();
+      return false;
+    }});
+}
+
+// ID accounts: optional recovery email (the account's sign-in address becomes this email after it's verified; the ID keeps working)
+function askRecovery(){
+  const cur=isIdEm(fb.user.email)?'':fb.user.email||'',pend=fb.recPending&&fb.recPending!==cur?fb.recPending:'';
+  const st=cur?`등록된 복구 이메일: <b style="color:var(--ink)">${esc(cur)}</b>`:pend?`<b style="color:var(--ink)">${esc(pend)}</b>(으)로 보낸 인증 메일의 링크를 누르면 등록이 끝나요.`:'아직 등록하지 않았어요. 등록하지 않으면 비밀번호를 잊었을 때 찾을 수 없어요.';
+  openModal({title:'복구 이메일',body:`<p>${st}</p>
+    <label class="fld"><span>${cur?'새 복구 이메일':'복구 이메일'}</span><input type="email" id="recEm" autocomplete="email" value="${esc(pend)}"></label>
+    <label class="fld"><span>현재 비밀번호</span><input type="password" id="recPw" autocomplete="current-password"></label>
+    <p id="merr" style="color:#d6345f;margin:0;min-height:1em;font-size:13px"></p>`,
+    ok:'인증 메일 보내기',focus:'#recEm',onOk:()=>{
+      const em=$('#recEm').value.trim().toLowerCase(),pw=$('#recPw').value,er=$('#merr');
+      if(!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(em)||isIdEm(em))return er.textContent='이메일 형식이 올바르지 않아요.',false;
+      if(em===cur)return er.textContent='이미 등록된 이메일이에요.',false;
+      if(!pw)return er.textContent='비밀번호를 입력해 주세요.',false;
+      er.style.color='var(--mute)';er.textContent='보내는 중…';$('#mok').disabled=true;
+      (async()=>{try{
+        await fb.user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(fb.user.email,pw));
+        try{await fb.user.verifyBeforeUpdateEmail(em,{url:siteUrl()})}catch(e){if(e&&/continue-uri|unauthorized-domain|invalid-continue/.test(e.code||''))await fb.user.verifyBeforeUpdateEmail(em);else throw e}
+        try{await IDS(fb.loginId).update({pending:em})}catch(e){}
+        fb.recPending=em;$('#mok').disabled=false;closeModal();
+        toastP(`${em}(으)로 인증 메일을 보냈어요. 링크를 누르면 등록이 끝나요.`);
+      }catch(e){$('#mok').disabled=false;er.style.color='#d6345f';er.textContent=e&&e.code==='auth/email-already-in-use'?'이미 다른 계정이 쓰는 이메일이에요.':authMsg(e)}})();
       return false;
     }});
 }
@@ -1803,12 +1871,12 @@ function renderTeamPage(){
     h+=`<section class="tsec"><h2>팀 이름·설명</h2><p>프로젝트 목록과 보기 전용 링크 화면에 보여요.</p><div class="row"><button class="btn" data-tm="edit">이름·설명 바꾸기</button></div></section>`;
     h+=`<section class="tsec"><h2>프로젝트 공유</h2><p>프로젝트 편집 화면 오른쪽 위의 <b>공유</b> 버튼으로 프로젝트별 보기 전용 링크를 만들 수 있어요. 링크를 받은 사람은 그 프로젝트만 볼 수 있고, 로그인한 뒤 이 팀에 가입을 요청할 수 있어요.</p></section>`;
     h+=`<section class="tsec"><h2>가입 요청 ${fb.reqs.length?`<span class="badge" style="background:var(--pink)">${fb.reqs.length}</span>`:''}</h2>${fb.reqs.length?'':'<p>받은 요청이 없어요.</p>'}
-      ${fb.reqs.map(r=>`<div class="mrow"><div><b>${esc(r.name||r.email)}</b><span>${esc(r.email)} · ${esc(fmtTime(r.createdAt))} 요청${r.pid&&PROJECTS.find(p=>p.id===r.pid)?` · “${esc(PROJECTS.find(p=>p.id===r.pid).name)}” 공유 링크로`:''}</span>${r.message?`<span class="msg">${esc(r.message)}</span>`:''}</div><span class="acts2"><button class="btn sm primary" data-ok="${esc(r.id)}">승인</button><button class="btn sm" data-no="${esc(r.id)}">거절</button></span></div>`).join('')}</section>`;
-    h+=`<section class="tsec"><h2>멤버 추가</h2><p>C4 스튜디오에 가입한 사람의 이메일을 입력하면 바로 멤버가 돼요. 아직 가입하지 않았다면 프로젝트 공유 링크를 보내 가입 요청을 받으세요.</p>
-      <form class="addrow" id="tmAdd" novalidate><input type="email" id="tmEmail" placeholder="이메일" autocomplete="off" aria-label="추가할 멤버 이메일"><button class="btn primary" type="submit">추가</button></form></section>`;
+      ${fb.reqs.map(r=>`<div class="mrow"><div><b>${esc(r.name||who(r.email))}</b><span>${esc(who(r.email))} · ${esc(fmtTime(r.createdAt))} 요청${r.pid&&PROJECTS.find(p=>p.id===r.pid)?` · “${esc(PROJECTS.find(p=>p.id===r.pid).name)}” 공유 링크로`:''}</span>${r.message?`<span class="msg">${esc(r.message)}</span>`:''}</div><span class="acts2"><button class="btn sm primary" data-ok="${esc(r.id)}">승인</button><button class="btn sm" data-no="${esc(r.id)}">거절</button></span></div>`).join('')}</section>`;
+    h+=`<section class="tsec"><h2>멤버 추가</h2><p>C4 스튜디오에 가입한 사람의 아이디나 이메일을 입력하면 바로 멤버가 돼요. 아직 가입하지 않았다면 프로젝트 공유 링크를 보내 가입 요청을 받으세요.</p>
+      <form class="addrow" id="tmAdd" novalidate><input type="text" id="tmEmail" placeholder="아이디 또는 이메일" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="추가할 멤버의 아이디 또는 이메일"><button class="btn primary" type="submit">추가</button></form></section>`;
   }
   h+=`<section class="tsec"><h2>멤버 ${members.length}명</h2>
-    ${members.map(m=>`<div class="mrow"><div><b>${esc(m.name||m.email)}${m.role==='owner'?'<span class="badge">팀장</span>':''}${m.id===fb.user.uid?'<span class="badge" style="background:var(--sky);color:var(--sea)">나</span>':''}</b><span>${esc(m.email||'')}${m.joinedAt?' · '+esc(fmtTime(m.joinedAt))+' 참여':''}</span></div>${own&&m.role!=='owner'?`<button class="btn sm danger" data-rmm="${esc(m.id)}">내보내기</button>`:''}</div>`).join('')}</section>`;
+    ${members.map(m=>`<div class="mrow"><div><b>${esc(m.name||who(m.email))}${m.role==='owner'?'<span class="badge">팀장</span>':''}${m.id===fb.user.uid?'<span class="badge" style="background:var(--sky);color:var(--sea)">나</span>':''}</b><span>${esc(who(m.email))}${m.joinedAt?' · '+esc(fmtTime(m.joinedAt))+' 참여':''}</span></div>${own&&m.role!=='owner'?`<button class="btn sm danger" data-rmm="${esc(m.id)}">내보내기</button>`:''}</div>`).join('')}</section>`;
   h+=own?`<section class="tsec danger-zone"><h2>팀 삭제</h2><p>팀과 팀의 모든 프로젝트·다이어그램이 지워지고 되돌릴 수 없어요. 필요하면 먼저 프로젝트를 JSON으로 백업하세요.</p><div class="row"><button class="btn danger" data-tm="del">팀 삭제</button></div></section>`
     :`<section class="tsec danger-zone"><h2>팀 나가기</h2><p>나가면 이 팀의 프로젝트를 더 이상 볼 수 없어요. 다시 들어오려면 팀장에게 요청해야 해요.</p><div class="row"><button class="btn danger" data-tm="leave">팀 나가기</button></div></section>`;
   $('#tmBody').innerHTML=h;
@@ -1821,14 +1889,15 @@ async function addMember(t,uidv,info){
 }
 async function addMemberByEmail(email){
   const t=curTeam();if(!t)return;
-  if(!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email))return tmMsg('이메일 형식이 올바르지 않아요.');
+  if(!email.includes('@')){if(!ID_RE.test(email))return tmMsg('아이디 또는 이메일 형식이 올바르지 않아요.');email=idEm(email)}
+  else if(!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email))return tmMsg('이메일 형식이 올바르지 않아요.');
   if(Object.values(t.members||{}).some(m=>m.email===email))return tmMsg('이미 이 팀의 멤버예요.');
   tmMsg('찾는 중…',true);
   try{
     const d=await fb.fs.collection('emails').doc(email).get();
-    if(!d.exists)return tmMsg('아직 C4 스튜디오에 가입하지 않은 이메일이에요. 프로젝트 공유 링크를 보내 가입한 뒤 요청하게 하세요.');
+    if(!d.exists)return tmMsg(`아직 C4 스튜디오에 가입하지 않은 ${isIdEm(email)?'아이디':'이메일'}예요. 프로젝트 공유 링크를 보내 가입한 뒤 요청하게 하세요.`);
     const info=d.data();await addMember(t,info.uid,{email,name:info.name});
-    $('#tmEmail').value='';tmMsg(`✓ ${info.name||email} 님을 멤버로 추가했어요.`,true);
+    $('#tmEmail').value='';tmMsg(`✓ ${info.name||who(email)} 님을 멤버로 추가했어요.`,true);
   }catch(e){tmMsg('추가하지 못했어요. '+authMsg(e))}
 }
 $('#tmBody').addEventListener('click',async ev=>{
@@ -1837,12 +1906,12 @@ $('#tmBody').addEventListener('click',async ev=>{
     onOk:()=>{const n=readName();if(!n)return false;const desc=$('#mdesc').value.trim();
       Promise.all([T(t.id).update({name:n,desc}),T(t.id).collection('public').doc('info').set({name:n,desc})]).then(()=>tmMsg('✓ 저장했어요.',true)).catch(e=>tmMsg(authMsg(e)))}});
   if(d.ok){const r=fb.reqs.find(x=>x.id===d.ok);if(!r)return;
-    try{await addMember(t,r.id,{email:r.email,name:r.name});await T(t.id).collection('requests').doc(r.id).delete();tmMsg(`✓ ${r.name||r.email} 님의 가입을 승인했어요.`,true)}catch(e){tmMsg('승인하지 못했어요. '+authMsg(e))}}
+    try{await addMember(t,r.id,{email:r.email,name:r.name});await T(t.id).collection('requests').doc(r.id).delete();tmMsg(`✓ ${r.name||who(r.email)} 님의 가입을 승인했어요.`,true)}catch(e){tmMsg('승인하지 못했어요. '+authMsg(e))}}
   if(d.no){const r=fb.reqs.find(x=>x.id===d.no);
-    openModal({title:'가입 요청을 거절할까요?',body:`<p><b style="color:var(--ink)">${esc(r?.name||r?.email||'')}</b> 님의 요청을 지워요. 상대는 나중에 다시 요청할 수 있어요.</p>`,ok:'거절',danger:true,focus:'#mcancel',
+    openModal({title:'가입 요청을 거절할까요?',body:`<p><b style="color:var(--ink)">${esc(r?.name||who(r?.email))}</b> 님의 요청을 지워요. 상대는 나중에 다시 요청할 수 있어요.</p>`,ok:'거절',danger:true,focus:'#mcancel',
       onOk:()=>{T(t.id).collection('requests').doc(d.no).delete().then(()=>tmMsg('요청을 거절했어요.',true)).catch(e=>tmMsg(authMsg(e)))}})}
   if(d.rmm){const m=(t.members||{})[d.rmm];
-    openModal({title:'멤버를 내보낼까요?',body:`<p><b style="color:var(--ink)">${esc(m?.name||m?.email||'')}</b> 님은 이 팀의 프로젝트를 더 이상 볼 수 없어요. 프로젝트는 그대로 남아요.</p>`,ok:'내보내기',danger:true,focus:'#mcancel',
+    openModal({title:'멤버를 내보낼까요?',body:`<p><b style="color:var(--ink)">${esc(m?.name||who(m?.email))}</b> 님은 이 팀의 프로젝트를 더 이상 볼 수 없어요. 프로젝트는 그대로 남아요.</p>`,ok:'내보내기',danger:true,focus:'#mcancel',
       onOk:()=>{const members=Object.assign({},t.members);delete members[d.rmm];T(t.id).update(withMembers(t,members)).then(()=>tmMsg('멤버를 내보냈어요.',true)).catch(e=>tmMsg(authMsg(e)))}})}
   if(d.tm==='leave')openModal({title:'팀에서 나갈까요?',body:`<p><b style="color:var(--ink)">${esc(t.name)}</b> 팀의 프로젝트를 더 이상 볼 수 없어요.</p>`,ok:'팀 나가기',danger:true,focus:'#mcancel',
     onOk:()=>{const members=Object.assign({},t.members);delete members[fb.user.uid];T(t.id).update(withMembers(t,members)).catch(e=>tmMsg(authMsg(e)))}});
@@ -1870,7 +1939,7 @@ async function detachFromTeams(uidv,onStep){
       if(!rest.length){await deleteTeamData(t.id);out.deleted.push(t.name);continue}
       const [nu,nm]=rest[0];members[nu]=Object.assign({},nm,{role:'owner'});
       await T(t.id).update({ownerUid:nu,ownerEmail:nm.email||'',members,memberUids:Object.keys(members)});
-      out.passed.push(`${t.name} → ${nm.name||nm.email}`);
+      out.passed.push(`${t.name} → ${nm.name||who(nm.email)}`);
     }else{await T(t.id).update({members,memberUids:Object.keys(members)});out.left.push(t.name)}
   }
   return out;
@@ -1889,7 +1958,7 @@ function teamImpact(uidv,teams){
   return teams.map(t=>{const others=Object.entries(t.members||{}).filter(([id])=>id!==uidv).sort((a,b)=>(a[1].joinedAt||0)-(b[1].joinedAt||0));
     if(t.ownerUid!==uidv)return `<li><b>${esc(t.name)}</b>: 팀에서 빠져요.</li>`;
     if(!others.length)return `<li><b>${esc(t.name)}</b>: 다른 멤버가 없어 <b style="color:#d6345f">팀과 모든 프로젝트가 삭제</b>돼요.</li>`;
-    return `<li><b>${esc(t.name)}</b>: 팀장이 <b>${esc(others[0][1].name||others[0][1].email)}</b> 님에게 넘어가요.</li>`}).join('');
+    return `<li><b>${esc(t.name)}</b>: 팀장이 <b>${esc(others[0][1].name||who(others[0][1].email))}</b> 님에게 넘어가요.</li>`}).join('');
 }
 function askWithdraw(){
   const li=teamImpact(fb.user.uid,fb.teams);
@@ -1901,8 +1970,8 @@ function askWithdraw(){
       const pw=$('#byePw').value,er=$('#merr');if(!pw){er.textContent='비밀번호를 입력해 주세요.';return false}
       $('#mok').disabled=true;er.style.color='var(--mute)';er.textContent='확인하는 중…';
       (async()=>{
-        const u=fb.user,email=fb.email;
-        try{await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(email,pw))}
+        const u=fb.user,email=fb.email,lid=fb.loginId;
+        try{await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,pw))}
         catch(e){$('#mok').disabled=false;er.style.color='#d6345f';er.textContent=authMsg(e);return}
         try{
           try{await flush()}catch(e){}
@@ -1910,10 +1979,11 @@ function askWithdraw(){
           await detachFromTeams(u.uid,n=>{er.textContent=`“${n}” 팀을 정리하는 중…`});
           er.textContent='계정 정보를 지우는 중…';
           try{await fb.fs.collection('emails').doc(email).delete()}catch(e){}
+          if(lid){try{await IDS(lid).delete()}catch(e){}}
           try{await fb.fs.collection('users').doc(u.uid).delete()}catch(e){}
           await u.delete();
           closeModal();withdrawing=false;showHome();
-          setTimeout(()=>openModal({title:'탈퇴가 완료됐어요',body:`<p>${esc(email)} 계정을 삭제했어요. 그동안 C4 스튜디오를 써 주셔서 고마워요.</p>`,ok:'확인',onOk:()=>{}}),50);
+          setTimeout(()=>openModal({title:'탈퇴가 완료됐어요',body:`<p>${esc(who(email))} 계정을 삭제했어요. 그동안 C4 스튜디오를 써 주셔서 고마워요.</p>`,ok:'확인',onOk:()=>{}}),50);
         }catch(e){withdrawing=false;$('#mok').disabled=false;er.style.color='#d6345f';er.textContent='탈퇴를 마치지 못했어요. '+authMsg(e)+' 다시 시도해 주세요.'}
       })();
       return false;
@@ -1939,7 +2009,7 @@ async function enterViewer(link){
 function startJoin(){
   if(!LINK&&!fb.viewer)return;
   if(fb.anon||!fb.member){sessionStorage.setItem('c4join','1');showAuth(`“${teamName()||'이 팀'}” 팀에 가입을 요청하려면 로그인하거나 회원가입하세요. 가입 후 공유받은 프로젝트로 돌아와요.`,'signup');return}
-  if(!fb.user.emailVerified)return askVerify();
+  if(!fb.user.emailVerified&&!isIdEm(fb.user.email))return askVerify();
   openModal({title:`“${teamName()}” 팀에 가입 요청`,body:`<p>팀장이 승인하면 이 팀의 프로젝트를 함께 편집할 수 있어요.</p><label class="fld"><span>팀장에게 남길 말 (선택)</span><textarea id="jmsg" maxlength="300" placeholder="예: 결제팀 백엔드 개발자 홍길동입니다."></textarea></label><p id="merr" style="color:#d6345f;margin:0;min-height:1em;font-size:13px"></p>`,
     ok:'요청 보내기',focus:'#jmsg',onOk:()=>{
       const key=LINK?.key;$('#mok').disabled=true;
@@ -1976,7 +2046,7 @@ function renderUsers(){
   const list=[...fb.users].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   const nClosed=list.filter(u=>u.closed).length,nBlocked=list.filter(u=>u.blocked&&!u.closed).length;
   $('#mcount').textContent=`가입한 사용자 ${list.length-nClosed}명${nBlocked?` · 이용 제한 ${nBlocked}명`:''}${nClosed?` · 폐쇄 ${nClosed}명`:''}`;
-  $('#mlist').innerHTML=list.map(u=>{const adm=ADMINS.includes((u.email||'').toLowerCase());return `<div class="mrow"><div><b>${esc(u.name||u.email||u.id)}${adm?'<span class="badge">운영자</span>':''}${u.closed?'<span class="badge" style="background:#5a6b80">폐쇄됨</span>':u.blocked?'<span class="badge" style="background:#d6345f">이용 제한</span>':''}</b><span>${esc(u.email||'')}${u.createdAt?' · '+esc(fmtTime(u.createdAt))+' 가입':''}${u.closed?' · '+esc(fmtTime(u.closedAt))+' 폐쇄':u.lastLogin?' · 최근 '+esc(fmtTime(u.lastLogin)):''}</span>${u.closed?`<span class="msg">Firebase 콘솔에서 로그인 기록을 지우면 폐쇄가 끝나요. <a href="${esc(consoleUsersUrl())}" target="_blank" rel="noopener">콘솔 열기</a></span>`:''}</div>
+  $('#mlist').innerHTML=list.map(u=>{const adm=ADMINS.includes((u.email||'').toLowerCase());return `<div class="mrow"><div><b>${esc(u.name||who(u.email)||u.id)}${adm?'<span class="badge">운영자</span>':''}${u.closed?'<span class="badge" style="background:#5a6b80">폐쇄됨</span>':u.blocked?'<span class="badge" style="background:#d6345f">이용 제한</span>':''}</b><span>${isIdEm(u.email)?'아이디 ':''}${esc(who(u.email))}${u.createdAt?' · '+esc(fmtTime(u.createdAt))+' 가입':''}${u.closed?' · '+esc(fmtTime(u.closedAt))+' 폐쇄':u.lastLogin?' · 최근 '+esc(fmtTime(u.lastLogin)):''}</span>${u.closed?`<span class="msg">Firebase 콘솔에서 로그인 기록을 지우면 폐쇄가 끝나요. <a href="${esc(consoleUsersUrl())}" target="_blank" rel="noopener">콘솔 열기</a></span>`:''}</div>
     ${adm?'':u.closed?`<span class="acts2"><button class="btn sm" data-forget="${esc(u.id)}">목록에서 지우기</button></span>`:`<span class="acts2">${u.blocked?`<button class="btn sm" data-unblock="${esc(u.id)}">제한 풀기</button>`:`<button class="btn sm" data-block="${esc(u.id)}">이용 제한</button>`}<button class="btn sm danger" data-close="${esc(u.id)}">계정 폐쇄</button></span>`}</div>`}).join('');
 }
 const consoleUsersUrl=()=>`https://console.firebase.google.com/project/${encodeURIComponent(CFG.firebase?.projectId||'')}/authentication/users`;
@@ -1984,30 +2054,31 @@ $('#mlist').addEventListener('click',ev=>{
   const cl=ev.target.closest('[data-close]');if(cl)return askCloseAccount(cl.dataset.close);
   const fg=ev.target.closest('[data-forget]');
   if(fg){const u=fb.users.find(x=>x.id===fg.dataset.forget);
-    return openModal({title:'목록에서 지울까요?',body:`<p>Firebase 콘솔에서 <b style="color:var(--ink)">${esc(u?.email||'')}</b>의 로그인 기록을 먼저 지웠는지 확인해 주세요. 지우지 않은 채 목록에서 지우면 그 계정으로 다시 로그인해 쓸 수 있게 돼요.</p>`,ok:'목록에서 지우기',danger:true,focus:'#mcancel',
+    return openModal({title:'목록에서 지울까요?',body:`<p>Firebase 콘솔에서 <b style="color:var(--ink)">${esc(u?.authEmail||u?.email||'')}</b>의 로그인 기록을 먼저 지웠는지 확인해 주세요. 지우지 않은 채 목록에서 지우면 그 계정으로 다시 로그인해 쓸 수 있게 돼요.</p>`,ok:'목록에서 지우기',danger:true,focus:'#mcancel',
       onOk:()=>{fb.fs.collection('users').doc(fg.dataset.forget).delete().then(()=>mMsg('목록에서 지웠어요.',true,5000)).catch(e=>mMsg(authMsg(e)))}})}
   const b=ev.target.closest('[data-block],[data-unblock]');if(!b)return;
   const id=b.dataset.block||b.dataset.unblock,u=fb.users.find(x=>x.id===id),block=!!b.dataset.block;
   if(!block)return fb.fs.collection('users').doc(id).update({blocked:false}).then(()=>mMsg('이용 제한을 풀었어요.',true,5000)).catch(e=>mMsg(authMsg(e)));
-  openModal({title:'이용을 제한할까요?',body:`<p><b style="color:var(--ink)">${esc(u?.name||u?.email||'')}</b> 님은 로그인해도 어떤 팀의 프로젝트도 보거나 고칠 수 없게 돼요. 언제든 풀 수 있어요.</p>`,ok:'이용 제한',danger:true,focus:'#mcancel',
+  openModal({title:'이용을 제한할까요?',body:`<p><b style="color:var(--ink)">${esc(u?.name||who(u?.email))}</b> 님은 로그인해도 어떤 팀의 프로젝트도 보거나 고칠 수 없게 돼요. 언제든 풀 수 있어요.</p>`,ok:'이용 제한',danger:true,focus:'#mcancel',
     onOk:()=>{fb.fs.collection('users').doc(id).update({blocked:true}).then(()=>mMsg('이용을 제한했어요.',true,5000)).catch(e=>mMsg(authMsg(e)))}});
 });
 function askCloseAccount(id){
   const u=fb.users.find(x=>x.id===id);if(!u)return;
-  openModal({title:'계정을 폐쇄할까요?',body:`<p><b style="color:var(--ink)">${esc(u.name||u.email)}</b> (${esc(u.email||'')}) 님의 계정을 폐쇄해요.</p>
+  openModal({title:'계정을 폐쇄할까요?',body:`<p><b style="color:var(--ink)">${esc(u.name||who(u.email))}</b> (${esc(who(u.email))}) 님의 계정을 폐쇄해요.</p>
     <ul style="margin:0 0 12px;padding-left:18px;color:var(--mute);font-size:14px"><li>모든 팀에서 빠지고, 팀장인 팀은 가장 오래된 멤버에게 넘어가요. 다른 멤버가 없는 팀은 프로젝트와 함께 삭제돼요.</li>
     <li>프로필이 지워지고 다시 로그인해도 쓸 수 없어요.</li><li>마지막으로 Firebase 콘솔에서 로그인 기록을 지우면 계정이 완전히 사라져요.</li></ul>
-    ${nameField('','확인을 위해 이메일을 입력하세요')}`,ok:'계정 폐쇄',danger:true,focus:'#mname',
-    onOk:()=>{if($('#mname').value.trim().toLowerCase()!==(u.email||'').toLowerCase()){$('#merr').textContent='이메일이 맞지 않아요.';return false}closeAccount(u)}});
+    ${nameField('',isIdEm(u.email)?'확인을 위해 아이디를 입력하세요':'확인을 위해 이메일을 입력하세요')}`,ok:'계정 폐쇄',danger:true,focus:'#mname',
+    onOk:()=>{if($('#mname').value.trim().toLowerCase()!==who(u.email).toLowerCase()){$('#merr').textContent=isIdEm(u.email)?'아이디가 맞지 않아요.':'이메일이 맞지 않아요.';return false}closeAccount(u)}});
 }
 async function closeAccount(u){
   try{
     const r=await detachFromTeams(u.id,n=>mMsg(`“${n}” 팀을 정리하는 중…`,true));
     if(u.email){try{await fb.fs.collection('emails').doc(u.email).delete()}catch(e){}}
-    await fb.fs.collection('users').doc(u.id).set({email:u.email||'',name:u.name||'',createdAt:u.createdAt||null,closed:true,blocked:true,closedAt:Date.now()});
+    if(isIdEm(u.email)){try{await IDS(who(u.email)).delete()}catch(e){}}
+    await fb.fs.collection('users').doc(u.id).set({email:u.email||'',authEmail:u.authEmail||u.email||'',name:u.name||'',createdAt:u.createdAt||null,closed:true,blocked:true,closedAt:Date.now()});
     const parts=[r.passed.length?`팀장 넘김: ${r.passed.join(', ')}`:'',r.deleted.length?`삭제된 팀: ${r.deleted.join(', ')}`:'',r.left.length?`빠진 팀 ${r.left.length}개`:''].filter(Boolean).join(' · ');
-    mMsg(`✓ ${u.email} 계정을 폐쇄했어요.${parts?' '+parts+'.':''} 이제 Firebase 콘솔에서 로그인 기록을 지워 주세요.`,true);
-    openModal({title:'마지막 단계: 로그인 기록 지우기',body:`<p>앱에서 할 수 있는 정리는 끝났어요. 계정을 완전히 없애려면 Firebase 콘솔 → Authentication → 사용자에서 <b style="color:var(--ink)">${esc(u.email)}</b>를 찾아 <b>계정 삭제</b>를 눌러 주세요.</p>
+    mMsg(`✓ ${who(u.email)} 계정을 폐쇄했어요.${parts?' '+parts+'.':''} 이제 Firebase 콘솔에서 로그인 기록을 지워 주세요.`,true);
+    openModal({title:'마지막 단계: 로그인 기록 지우기',body:`<p>앱에서 할 수 있는 정리는 끝났어요. 계정을 완전히 없애려면 Firebase 콘솔 → Authentication → 사용자에서 <b style="color:var(--ink)">${esc(u.authEmail||u.email)}</b>${isIdEm(u.email)||u.authEmail&&u.authEmail!==u.email?` (UID ${esc(u.id)})`:''}를 찾아 <b>계정 삭제</b>를 눌러 주세요.</p>
       <p><a href="${esc(consoleUsersUrl())}" target="_blank" rel="noopener">Firebase 콘솔 사용자 목록 열기</a></p>`,ok:'확인',onOk:()=>{}});
   }catch(e){mMsg('계정을 폐쇄하지 못했어요. '+authMsg(e))}
 }
@@ -2048,7 +2119,7 @@ async function onUser(u){
   fb.unsubT?.();fb.unsubT=null;fb.unsubU?.();fb.unsubU=null;stopTeamData();
   if(PID)closeProject();
   fb.user=u;fb.anon=!!u?.isAnonymous;fb.email=u&&!fb.anon?(u.email||'').toLowerCase():'';fb.name=u&&!fb.anon?(u.displayName||pendingName||fb.email.split('@')[0]):'';
-  fb.member=false;fb.admin=false;fb.blocked=false;fb.teams=[];fb.teamsLoaded=false;fb.tid=null;fb.viewer=false;fb.teamInfo=null;
+  fb.loginId='';fb.recPending='';fb.member=false;fb.admin=false;fb.blocked=false;fb.teams=[];fb.teamsLoaded=false;fb.tid=null;fb.viewer=false;fb.teamInfo=null;
   store=null;PROJECTS=[];projLoaded=false;setRO(false);renderTeamBar();
   if(!u){
     renderAcct();
@@ -2066,13 +2137,24 @@ async function onUser(u){
     return;
   }
   fb.admin=ADMINS.includes(fb.email);
-  // profile docs (also lets team owners find this user by email)
+  // profile docs (also lets team owners find this user by email or ID)
   const U=fb.fs.collection('users').doc(u.uid);
   try{
     const ud=await U.get();
-    if(ud.exists&&ud.data().blocked){fb.blocked=true;renderAcct();showAuth();authView('denied');$('#adEmail').textContent=fb.email;
+    // ID account: its handle stays <id>@… even after a recovery email becomes the sign-in address
+    const lid=isIdEm(fb.email)?who(fb.email):ud.exists&&ud.data().loginId||'';
+    if(lid){
+      fb.loginId=lid;const authEm=fb.email;fb.email=idEm(lid);if(!u.displayName&&!pendingName)fb.name=ud.exists&&ud.data().name||lid;
+      let idd=null;try{idd=await IDS(lid).get()}catch(e){}
+      if(idd&&idd.exists&&idd.data().uid!==u.uid){ // someone else holds this ID
+        if(!ud.exists){try{await u.delete()}catch(e){try{await fb.auth.signOut()}catch(_){}}showAuth('이미 사용 중인 아이디예요.','signup');return}
+      }else if(!idd||!idd.exists){try{await IDS(lid).set({uid:u.uid})}catch(e){}}
+      else{const x=idd.data();fb.recPending=x.pending||'';
+        if(authEm!==fb.email&&(x.email!==authEm||x.pending)){try{await IDS(lid).set({uid:u.uid,email:authEm})}catch(e){}fb.recPending=''}}
+    }
+    if(ud.exists&&ud.data().blocked){fb.blocked=true;renderAcct();showAuth();authView('denied');$('#adEmail').textContent=who(fb.email);
       const closed=!!ud.data().closed;$('#adTitle').textContent=closed?'폐쇄된 계정이에요':'이용이 제한된 계정이에요';$('#adWhy').textContent=closed?'계정은 운영자가 폐쇄했어요.':'계정은 운영자가 이용을 제한했어요.';return}
-    const base={email:fb.email,name:fb.name,lastLogin:Date.now(),verified:!!u.emailVerified};
+    const base=Object.assign({email:fb.email,name:fb.name,lastLogin:Date.now(),verified:!!u.emailVerified},fb.loginId?{loginId:fb.loginId,authEmail:(u.email||'').toLowerCase()}:{});
     await U.set(ud.exists?base:Object.assign({createdAt:Date.now()},base),{merge:true});
     await fb.fs.collection('emails').doc(fb.email).set({uid:u.uid,name:fb.name});
   }catch(e){}
@@ -2083,7 +2165,7 @@ async function onUser(u){
     onTeams(s.docs.map(d=>Object.assign(clone(d.data()||{}),{id:d.id})));
     if(LINK&&!fb.viewer&&!fb.teams.some(t=>t.id===LINK.tid)&&!linkTried){linkTried=true;enterViewer(LINK)}
     else if(LINK&&fb.teams.some(t=>t.id===LINK.tid)&&!linkTried){linkTried=true;fb.tid=null;useTeam(LINK.tid,false);clearLink();sessionStorage.removeItem('c4join');openProjects()}
-  },e=>{if(e&&e.code==='permission-denied'){fb.blocked=true;showAuth();authView('denied');$('#adEmail').textContent=fb.email}});
+  },e=>{if(e&&e.code==='permission-denied'){fb.blocked=true;showAuth();authView('denied');$('#adEmail').textContent=who(fb.email)}});
   if($('#auth').classList.contains('on')&&!LINK)openProjects();
 }
 let linkTried=false;
