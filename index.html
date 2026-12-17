@@ -573,14 +573,15 @@ const byId=id=>D()?.nodes.find(n=>n.id===id);
 const edgeById=id=>D()?.edges.find(e=>e.id===id);
 const clone=o=>JSON.parse(JSON.stringify(o));
 const num=(v,d)=>Number.isFinite(+v)?+v:d;
+const vid=(v,p)=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(v)?v:uid(p); // 요소·관계 ID는 안전한 형식만 허용 (XSS 방지)
 function cleanDiagram(r,keepId){
   const nodes=(Array.isArray(r.nodes)?r.nodes:[]).filter(n=>n&&KINDS[n.kind]).map(n=>{
-    const K=KINDS[n.kind];const o={id:typeof n.id==='string'&&n.id?n.id:uid('n'),kind:n.kind,x:num(n.x,0),y:num(n.y,0),w:Math.max(40,num(n.w,K.w)),h:Math.max(40,num(n.h,K.h)),name:String(n.name??''),tech:String(n.tech??''),desc:String(n.desc??''),ext:!!n.ext};
+    const K=KINDS[n.kind];const o={id:vid(n.id,'n'),kind:n.kind,x:num(n.x,0),y:num(n.y,0),w:Math.max(40,num(n.w,K.w)),h:Math.max(40,num(n.h,K.h)),name:String(n.name??''),tech:String(n.tech??''),desc:String(n.desc??''),ext:!!n.ext};
     if(n.kind==='boundary')o.scope=SCOPES.includes(n.scope)?n.scope:'Software System';
     if(n.kind==='node')o.inst=Math.max(1,parseInt(n.inst)||1);
     return o});
   const ids=new Set(nodes.map(n=>n.id));
-  const edges=(Array.isArray(r.edges)?r.edges:[]).filter(e=>e&&ids.has(e.from)&&ids.has(e.to)).map(e=>({id:typeof e.id==='string'&&e.id?e.id:uid('e'),from:e.from,to:e.to,label:String(e.label??''),tech:String(e.tech??''),dash:e.dash!==false,bend:num(e.bend,0)}));
+  const edges=(Array.isArray(r.edges)?r.edges:[]).filter(e=>e&&ids.has(e.from)&&ids.has(e.to)).map(e=>({id:vid(e.id,'e'),from:e.from,to:e.to,label:String(e.label??''),tech:String(e.tech??''),dash:e.dash!==false,bend:num(e.bend,0)}));
   return {id:keepId&&typeof r.id==='string'&&/^[A-Za-z0-9_-]{1,60}$/.test(r.id)?r.id:uid('d'),name:String(r.name||'다이어그램').slice(0,80),type:LEVELS[r.type]?r.type:'context',title:String(r.title??''),desc:String(r.desc??''),nodes,edges};
 }
 const body=(d,i)=>JSON.stringify({name:d.name,type:d.type,title:d.title||'',desc:d.desc||'',nodes:d.nodes,edges:d.edges,order:i});
@@ -682,7 +683,7 @@ function textBlock(n,a,color){
 /* ---------- rendering ---------- */
 function nodeSvg(n,ia){
   const K=KINDS[n.kind];const {x,y,w,h}=n;
-  const da=ia?` data-id="${n.id}"`:'';
+  const da=ia?` data-id="${esc(n.id)}"`:'';
   if(n.kind==='boundary'){
     return `<g${da}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="transparent" stroke="#444" stroke-width="1.5" stroke-dasharray="8 6"/>`+
       `<text x="${x+14}" y="${y+h-30}" font-size="15" font-weight="700" fill="#333">${esc(n.name||'(이름 없음)')}</text>`+
@@ -756,7 +757,7 @@ function edgeSvg(e,g,ia,on){
   const lab=wrap(e.label,170,12,600).filter(Boolean),tec=e.tech?wrap(`[${e.tech}]`,170,11,400):[];
   const lines=[...lab.map(t=>[t,12,600,'#333']),...tec.map(t=>[t,11,400,'#666'])];
   const H=lines.length*15,W=Math.max(0,...lines.map(l=>tw(l[0],l[1],l[2])));
-  let s=`<g${ia?` data-eid="${e.id}"`:''}>`;
+  let s=`<g${ia?` data-eid="${esc(e.id)}"`:''}>`;
   if(ia)s+=`<path d="${g.path}" fill="none" stroke="transparent" stroke-width="16"/>`;
   s+=`<path d="${g.path}" fill="none" stroke="${col}" stroke-width="${on?2.2:1.6}"${e.dash?' stroke-dasharray="7 5"':''} marker-end="url(#${on?'arS':'ar'})"/>`;
   if(lines.length){
@@ -2073,8 +2074,9 @@ function askCloseAccount(id){
 async function closeAccount(u){
   try{
     const r=await detachFromTeams(u.id,n=>mMsg(`“${n}” 팀을 정리하는 중…`,true));
-    if(u.email){try{await fb.fs.collection('emails').doc(u.email).delete()}catch(e){}}
-    if(isIdEm(u.email)){try{await IDS(who(u.email)).delete()}catch(e){}}
+    // 대상 계정이 실제로 그 이메일·아이디의 주인일 때만 지움 (사용자가 자기 프로필의 email을 바꿔 남의 것을 지우는 것 방지)
+    if(u.email){try{const d=await fb.fs.collection('emails').doc(u.email).get();if(d.exists&&d.data().uid===u.id)await fb.fs.collection('emails').doc(u.email).delete()}catch(e){}}
+    if(isIdEm(u.email)){const h=who(u.email);try{const d=await IDS(h).get();if(d.exists&&d.data().uid===u.id)await IDS(h).delete()}catch(e){}}
     await fb.fs.collection('users').doc(u.id).set({email:u.email||'',authEmail:u.authEmail||u.email||'',name:u.name||'',createdAt:u.createdAt||null,closed:true,blocked:true,closedAt:Date.now()});
     const parts=[r.passed.length?`팀장 넘김: ${r.passed.join(', ')}`:'',r.deleted.length?`삭제된 팀: ${r.deleted.join(', ')}`:'',r.left.length?`빠진 팀 ${r.left.length}개`:''].filter(Boolean).join(' · ');
     mMsg(`✓ ${who(u.email)} 계정을 폐쇄했어요.${parts?' '+parts+'.':''} 이제 Firebase 콘솔에서 로그인 기록을 지워 주세요.`,true);
