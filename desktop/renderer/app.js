@@ -1277,17 +1277,44 @@ FileAPI.onMenu((action, payload) => {
     case 'undo': undo(); break;
     case 'redo': redo(); break;
     case 'select-all': sel = new Set(placedIds()); selRel = null; draw(); renderInspector(); renderTree(); break;
-    case 'delete': if (selRel) { delete doc.rels[selRel]; selRel = null; commit(); afterStructuralChange(); } else if (sel.size) deleteSelectionFromView(); break;
+    case 'delete': deleteSelectionWithConfirm(); break;
     case 'app-close': guard(() => FileAPI.forceClose()); if (!dirty) {} break;
   }
 });
-function deleteSelectionFromView() {
-  // Delete key removes from current view (not model) for safety; model delete is explicit in inspector
-  const ids = [...sel].filter(id => curView().placements[id]);
+/* Delete / Backspace: relationships go straight away (undoable); elements ask first — Enter = delete, Esc = cancel */
+function deleteSelectionWithConfirm() {
+  if (!$('#modal').hidden) return;
+  if (selRel && doc.rels[selRel]) { delete doc.rels[selRel]; selRel = null; commit(); afterStructuralChange(); toast('관계를 삭제했어요. (Ctrl+Z로 되돌리기)'); return; }
+  const ids = [...sel].filter(id => doc.elements[id]);
   if (!ids.length) return;
-  ids.forEach(i => delete curView().placements[i]); sel.clear(); commit(); afterStructuralChange();
-  toast('이 뷰에서 뺐어요. (모델에는 남아 있어요 · 완전 삭제는 인스펙터에서)');
+  const kids = new Set(); ids.forEach(id => descendants(id).forEach(d => { if (!ids.includes(d)) kids.add(d); }));
+  const used = ids.some(id => viewsUsing(id) > 1);
+  const title = ids.length === 1 ? `“${doc.elements[ids[0]].name || '이 요소'}” 삭제` : `${ids.length}개 요소 삭제`;
+  const body = '모델에서 삭제하면 관련 관계도 함께 지워져요.'
+    + (kids.size ? `\n하위 요소 ${kids.size}개도 함께 삭제돼요.` : '')
+    + (used ? '\n다른 뷰에서도 사라져요.' : '');
+  openModal(`<h2>${esc(title)}</h2><p style="white-space:pre-line;color:var(--mute);line-height:1.6">${esc(body)}</p>
+    <div class="mrow"><button id="mCancel">취소</button><button id="mViewOnly">이 뷰에서만 빼기</button><button class="danger" id="mOk">삭제</button></div>
+    <p class="mkeys">Enter 삭제 · Esc 취소</p>`);
+  $('#mOk').onclick = () => { closeModal(); deleteElements(ids); toast('삭제했어요. (Ctrl+Z로 되돌리기)'); };
+  $('#mViewOnly').onclick = () => { closeModal(); removeFromView(ids.filter(id => curView().placements[id])); sel.clear(); commit(); afterStructuralChange(); toast('이 뷰에서 뺐어요. (모델에는 남아 있어요)'); };
+  $('#mCancel').onclick = closeModal;
+  $('#mOk').focus(); // Enter activates the focused 삭제 button
 }
+window.addEventListener('keydown', e => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '') || e.target.isContentEditable;
+  if (!$('#modal').hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
+    else if (e.key === 'Enter' && !typing && !e.isComposing) {
+      // Enter = the focused dialog button (삭제 by default)
+      const f = document.activeElement, ok = $('#mOk');
+      const btn = f && f.tagName === 'BUTTON' && $('#modalBox').contains(f) ? f : ok;
+      if (btn) { e.preventDefault(); btn.click(); }
+    }
+    return;
+  }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); deleteSelectionWithConfirm(); }
+});
 
 /* keyboard (browser fallback only; Electron uses menu accelerators) */
 if (!isElectron) window.addEventListener('keydown', e => {
@@ -1298,7 +1325,6 @@ if (!isElectron) window.addEventListener('keydown', e => {
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); toggleTheme(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !typing) { e.preventDefault(); sel = new Set(placedIds()); draw(); renderInspector(); }
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && !typing) { e.preventDefault(); if (selRel) { delete doc.rels[selRel]; selRel = null; commit(); afterStructuralChange(); } else if (sel.size) deleteSelectionFromView(); }
 });
 
 /* ============================================================

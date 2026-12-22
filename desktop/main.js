@@ -58,7 +58,8 @@ function buildMenu() {
         { label: '실행 취소', accelerator: 'CmdOrCtrl+Z', click: () => send('undo') },
         { label: '다시 실행', accelerator: 'CmdOrCtrl+Shift+Z', click: () => send('redo') },
         { type: 'separator' },
-        { label: '삭제', accelerator: 'Delete', click: () => send('delete') },
+        // shown in the menu but handled in the renderer, so Delete/Backspace still edit text inside inputs
+        { label: '삭제', accelerator: 'Delete', registerAccelerator: false, click: () => send('delete') },
         { label: '전체 선택', accelerator: 'CmdOrCtrl+A', click: () => send('select-all') }
       ]
     },
