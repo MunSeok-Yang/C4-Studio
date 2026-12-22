@@ -1090,7 +1090,7 @@ function renderRelInspector(ins) {
     <div class="insp-actions"><button class="danger" id="relDel">관계 삭제</button></div>`;
   ins.querySelector('#relLabel').addEventListener('input', e => { r.label = e.target.value; liveCommit(); draw(); });
   ins.querySelector('#relTech').addEventListener('input', e => { r.tech = e.target.value; liveCommit(); draw(); });
-  ins.querySelector('#relDel').addEventListener('click', () => { delete doc.rels[selRel]; selRel = null; commit(); afterStructuralChange(); });
+  ins.querySelector('#relDel').addEventListener('click', () => confirmDeleteRel(selRel));
 }
 function renderMultiInspector(ins) {
   ins.innerHTML = `<h3>${sel.size}개 선택됨</h3>
@@ -1284,7 +1284,7 @@ FileAPI.onMenu((action, payload) => {
 /* Delete / Backspace: relationships go straight away (undoable); elements ask first — Enter = delete, Esc = cancel */
 function deleteSelectionWithConfirm() {
   if (!$('#modal').hidden) return;
-  if (selRel && doc.rels[selRel]) { delete doc.rels[selRel]; selRel = null; commit(); afterStructuralChange(); toast('관계를 삭제했어요. (Ctrl+Z로 되돌리기)'); return; }
+  if (selRel && doc.rels[selRel]) { confirmDeleteRel(selRel); return; }
   const ids = [...sel].filter(id => doc.elements[id]);
   if (!ids.length) return;
   const kids = new Set(); ids.forEach(id => descendants(id).forEach(d => { if (!ids.includes(d)) kids.add(d); }));
@@ -1300,6 +1300,17 @@ function deleteSelectionWithConfirm() {
   $('#mViewOnly').onclick = () => { closeModal(); removeFromView(ids.filter(id => curView().placements[id])); sel.clear(); commit(); afterStructuralChange(); toast('이 뷰에서 뺐어요. (모델에는 남아 있어요)'); };
   $('#mCancel').onclick = closeModal;
   $('#mOk').focus(); // Enter activates the focused 삭제 button
+}
+function confirmDeleteRel(rid) {
+  const r = doc.rels[rid]; if (!r) return;
+  const nm = eid => (doc.elements[eid] && doc.elements[eid].name) || '?';
+  const body = `${nm(r.source)} → ${nm(r.target)}` + (r.label ? `\n“${r.label}”` : '') + '\n모든 뷰에서 이 관계가 사라져요.';
+  openModal(`<h2>관계 삭제</h2><p style="white-space:pre-line;color:var(--mute);line-height:1.6">${esc(body)}</p>
+    <div class="mrow"><button id="mCancel">취소</button><button class="danger" id="mOk">삭제</button></div>
+    <p class="mkeys">Enter 삭제 · Esc 취소</p>`);
+  $('#mOk').onclick = () => { closeModal(); delete doc.rels[rid]; if (selRel === rid) selRel = null; commit(); afterStructuralChange(); toast('관계를 삭제했어요. (Ctrl+Z로 되돌리기)'); };
+  $('#mCancel').onclick = closeModal;
+  $('#mOk').focus();
 }
 window.addEventListener('keydown', e => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '') || e.target.isContentEditable;
