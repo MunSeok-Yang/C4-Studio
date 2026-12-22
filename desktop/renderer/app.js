@@ -485,8 +485,9 @@ function viewEdges() {
 }
 function pushEdge(agg, from, to, r) {
   const key = from + '|' + to;
-  let o = agg.get(key); if (!o) { o = { from, to, labels: [], rels: [] }; agg.set(key, o); }
+  let o = agg.get(key); if (!o) { o = { from, to, labels: [], techs: [], rels: [] }; agg.set(key, o); }
   if (r.label && !o.labels.includes(r.label)) o.labels.push(r.label);
+  const tech = (r.tech || '').trim(); if (tech && !o.techs.includes(tech)) o.techs.push(tech);
   o.rels.push(r.id);
 }
 
@@ -542,17 +543,20 @@ function drawEdge(layer, ed) {
   const line = E('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: selected ? PINK : EDGE, 'stroke-width': selected ? 2.2 : 1.6, 'marker-end': selected ? 'url(#arrowPink)' : 'url(#arrow)' });
   line.style.pointerEvents = 'none';
   layer.appendChild(line);
-  const lab = ed.labels.join(', ');
-  if (lab) {
+  const lab = ed.labels.join(', '), tech = ed.techs.length ? '[' + ed.techs.join(', ') + ']' : '';
+  if (lab || tech) {
     // two-way pairs: put each label nearer its own source and nudge it to its own side so they don't stack
     const t = ed.twoWay ? .36 : .5, side = ed.twoWay ? 14 : 0;
     const mx = p1.x + (p2.x - p1.x) * t - uy * side, my = p1.y + (p2.y - p1.y) * t + ux * side;
-    const lines = wrap(lab, 170, '600 12px Pretendard').slice(0, 2);
-    const fs = 12; _mc.font = '600 12px Pretendard';
-    const w = Math.min(Math.max(...lines.map(l => _mc.measureText(l).width)) + 14, 220);
-    const h = lines.length * 15 + 8;
+    // C4 style: description (bold) on top, [technology] (smaller, muted) below
+    const rows = [];
+    if (lab) wrap(lab, 170, '600 12px Pretendard').slice(0, 2).forEach(t => rows.push({ t, font: '600 12px Pretendard', size: 12, weight: 600, fill: '#333', lh: 15 }));
+    if (tech) rows.push({ t: clip1(tech, 190, '400 11px Pretendard'), font: '400 11px Pretendard', size: 11, weight: 400, fill: '#666', lh: 14 });
+    const w = Math.min(Math.max(...rows.map(r => { _mc.font = r.font; return _mc.measureText(r.t).width; })) + 14, 220);
+    const h = rows.reduce((a, r) => a + r.lh, 0) + 8;
     layer.appendChild(E('rect', { x: mx - w / 2, y: my - h / 2, width: w, height: h, rx: 6, fill: '#fbfcfe', stroke: '#e3e8ef', 'pointer-events': 'none' }));
-    lines.forEach((ln, i) => { const txt = E('text', { x: mx, y: my - h / 2 + 15 + i * 15, 'text-anchor': 'middle', 'font-size': fs, 'font-weight': 600, fill: '#333', 'pointer-events': 'none' }); txt.textContent = ln; layer.appendChild(txt); });
+    let y = my - h / 2 + 4;
+    rows.forEach(r => { y += r.lh; const txt = E('text', { x: mx, y: y - 3, 'text-anchor': 'middle', 'font-size': r.size, 'font-weight': r.weight, fill: r.fill, 'pointer-events': 'none' }); txt.textContent = r.t; layer.appendChild(txt); });
   }
 }
 function edgePoint(r, from, to) {
