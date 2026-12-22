@@ -879,18 +879,14 @@ function fld(label, inputHTML) { return `<label class="fld"><span>${esc(label)}<
 function renderElemInspector(ins, id) {
   const e = doc.elements[id]; if (!e) { ins.innerHTML = ''; return; }
   const inView = !!curView().placements[id];
-  const canShape = e.kind === 'container';
-  const shapeOpts = Object.keys(CONTAINER_SHAPES).map(s => `<option value="${s}"${e.shape === s ? ' selected' : ''}>${esc(CONTAINER_SHAPES[s])}</option>`).join('');
   const contOpts = Object.values(doc.elements).filter(x => x.kind === 'container').map(c => `<option value="${c.id}"${e.ofId === c.id ? ' selected' : ''}>${esc(c.name || '컨테이너')}</option>`).join('');
   const drillable = e.kind === 'system' || e.kind === 'container';
   ins.innerHTML = `
     <h3>${esc(KIND[e.kind].label)}</h3>
     ${fld('이름', `<input id="inspName" maxlength="200" value="${esc(e.name)}">`)}
     ${fld('설명', `<textarea id="inspDesc" maxlength="600">${esc(e.desc)}</textarea>`)}
-    ${e.kind !== 'person' && e.kind !== 'node' && e.kind !== 'infra' ? fld('기술', `<input id="inspTech" maxlength="120" placeholder="예: Spring Boot, PostgreSQL" value="${esc(e.tech)}">`) : ''}
-    ${canShape ? fld('모양', `<select id="inspShape">${shapeOpts}</select>`) : ''}
+    ${['container', 'component', 'node', 'infra'].includes(e.kind) ? fld('기술', `<input id="inspTech" maxlength="120" placeholder="${e.kind === 'node' || e.kind === 'infra' ? '예: AWS EC2, Kubernetes' : '예: Spring Boot, PostgreSQL'}" value="${esc(e.tech)}">`) : ''}
     ${e.kind === 'instance' ? fld('어느 컨테이너의 인스턴스', `<select id="inspOf">${contOpts || '<option value="">(컨테이너 없음)</option>'}</select>`) : ''}
-    ${(e.kind === 'person' || e.kind === 'system') ? `<div class="fld row"><label><input type="checkbox" id="inspExt"${e.external ? ' checked' : ''}> 외부 요소(이 시스템 밖)</label></div>` : ''}
     <div class="insp-note">이 요소가 쓰인 뷰: ${viewsUsing(id)}곳</div>
     <div class="insp-actions">
       ${drillable ? `<button id="inspDrill">↳ ${e.kind === 'system' ? '컨테이너' : '컴포넌트'} 뷰 열기</button>` : ''}
@@ -901,9 +897,7 @@ function renderElemInspector(ins, id) {
   on('#inspName', 'input', e2 => { e.name = e2.target.value; liveCommit(); draw(); renderTree(); });
   on('#inspDesc', 'input', e2 => { e.desc = e2.target.value; liveCommit(); draw(); });
   on('#inspTech', 'input', e2 => { e.tech = e2.target.value; liveCommit(); draw(); });
-  on('#inspShape', 'change', e2 => { e.shape = e2.target.value; commit(); draw(); renderTree(); });
   on('#inspOf', 'change', e2 => { e.ofId = e2.target.value; commit(); draw(); renderTree(); });
-  on('#inspExt', 'change', e2 => { e.external = e2.target.checked; commit(); draw(); renderTree(); });
   on('#inspDrill', 'click', () => drillInto(id));
   on('#inspRemove', 'click', () => { delete curView().placements[id]; sel.clear(); commit(); afterStructuralChange(); toast('이 뷰에서 뺐어요. (모델에는 남아 있어요)'); });
   on('#inspAdd', 'click', () => { addToView(id); });
