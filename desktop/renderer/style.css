@@ -196,6 +196,11 @@ input,textarea,select{font-family:inherit;color:inherit}
 .linkhit{fill:transparent}
 .linkdot{fill:#fff;stroke:#ff5c8a;stroke-width:2;pointer-events:none;transition:r var(--dur) var(--ease)}
 .linkhandle:hover .linkdot{r:8;fill:#ff5c8a;stroke:#fff}
+.boundary .bgrab{cursor:move;pointer-events:stroke}
+.boundary .btitle{cursor:move;user-select:none}
+.boundary .bresize{fill:var(--panel);stroke:#8a8a8a;stroke-width:1.5;cursor:nwse-resize;opacity:0;transition:opacity var(--dur) var(--ease)}
+.boundary:hover .bresize{opacity:1}
+.boundary.target>rect:first-child{stroke:#ff5c8a;stroke-width:2.5}
 .linktarget{fill:rgba(255,92,138,.08);stroke:#ff5c8a;stroke-width:2.5}
 
 .zoomwrap{

@@ -150,8 +150,12 @@ function normalize(raw) {
       if (!d.elements[eid]) continue;
       const p = P[eid] || {};
       pl[eid] = { x: +p.x || 0, y: +p.y || 0, w: clamp(+p.w || 190, 60, 900), h: clamp(+p.h || 110, 40, 700) };
+      if (p.auto) pl[eid].auto = true;
     }
-    d.views[idOk] = { id: idOk, type: v.type, scopeId: (typeof v.scopeId === 'string' && d.elements[v.scopeId]) ? v.scopeId : null, name: typeof v.name === 'string' ? v.name : VIEW_LABEL[v.type], placements: pl, order: order++, camera: v.camera && typeof v.camera === 'object' ? { x: +v.camera.x || 0, y: +v.camera.y || 0, scale: clamp(+v.camera.scale || 1, .2, 3) } : null };
+    const b = v.boundary;
+    d.views[idOk] = { id: idOk, type: v.type, scopeId: (typeof v.scopeId === 'string' && d.elements[v.scopeId]) ? v.scopeId : null, name: typeof v.name === 'string' ? v.name : VIEW_LABEL[v.type], placements: pl, order: order++, camera: v.camera && typeof v.camera === 'object' ? { x: +v.camera.x || 0, y: +v.camera.y || 0, scale: clamp(+v.camera.scale || 1, .2, 3) } : null,
+      boundary: b && typeof b === 'object' ? { x: +b.x || 0, y: +b.y || 0, w: clamp(+b.w || 640, 120, 6000), h: clamp(+b.h || 420, 80, 6000) } : null,
+      dismissed: Array.isArray(v.dismissed) ? v.dismissed.filter(x => typeof x === 'string' && d.elements[x]) : [] };
   }
   // ensure a landscape context view exists
   if (!Object.values(d.views).some(v => v.type === 'context' && v.scopeId == null)) {
@@ -172,6 +176,7 @@ let sel = new Set();      // selected element ids in current view
 let selRel = null;        // selected relationship id
 let cam = { x: 0, y: 0, scale: 1 };
 let theme = localStorage.getItem('c4.theme') || 'light';
+let exporting = false;    // true while building an export (no handles/selection)
 
 /* history */
 let past = [], future = [];
@@ -215,8 +220,98 @@ function ensureChildView(type, scopeId, autoPlaceKind) {
   const kids = childrenOf(scopeId).filter(e => e.kind === autoPlaceKind);
   layoutGrid(kids, v);
   doc.views[v.id] = v;
+  v.dismissed = [];
+  boundaryRect(v); syncRelated(v);
   return v;
 }
+/* ---------- scope boundary (dashed box = the element this view looks inside) ---------- */
+function hasBoundary(v) { return !!(v && (v.type === 'container' || v.type === 'component') && v.scopeId && doc.elements[v.scopeId]); }
+function isDescendant(id, anc) { let e = doc.elements[id], g = 0; while (e && e.parentId && g++ < 50) { if (e.parentId === anc) return true; e = doc.elements[e.parentId]; } return false; }
+function ancestry(id) { const out = []; let e = doc.elements[id], g = 0; while (e && g++ < 50) { out.unshift(e.id); e = e.parentId ? doc.elements[e.parentId] : null; } return out; }
+const BPAD = { l: 40, t: 40, r: 40, b: 64 }; // room for the title at the bottom
+function innerIds(v) { return Object.keys(v.placements).filter(id => doc.elements[id] && isDescendant(id, v.scopeId)); }
+function boundaryRect(v) {
+  v = v || curView(); if (!hasBoundary(v)) return null;
+  const ins = innerIds(v);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  ins.forEach(id => { const p = v.placements[id]; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.h); });
+  if (!v.boundary) v.boundary = ins.length ? { x: x0 - BPAD.l, y: y0 - BPAD.t, w: x1 - x0 + BPAD.l + BPAD.r, h: y1 - y0 + BPAD.t + BPAD.b } : { x: 0, y: 0, w: 720, h: 460 };
+  const b = v.boundary;
+  if (!ins.length) return { ...b };
+  // always grow to contain everything inside
+  const nx0 = Math.min(b.x, x0 - BPAD.l), ny0 = Math.min(b.y, y0 - BPAD.t);
+  const nx1 = Math.max(b.x + b.w, x1 + BPAD.r), ny1 = Math.max(b.y + b.h, y1 + BPAD.b);
+  return { x: nx0, y: ny0, w: nx1 - nx0, h: ny1 - ny0 };
+}
+/* the element to show for an outside relationship end: the first ancestor of X not shared with the scope */
+function outerRep(x, scopeId) {
+  const cx = ancestry(x), cs = ancestry(scopeId);
+  let i = 0; while (i < cx.length && i < cs.length && cx[i] === cs[i]) i++;
+  return i < cx.length ? cx[i] : null; // null: X is the scope or one of its ancestors
+}
+/* place (or tidy away) the outside elements related to the scope — like C4 container/component diagrams do */
+function syncRelated(v) {
+  v = v || curView(); if (!hasBoundary(v)) return;
+  const S = v.scopeId, need = new Set();
+  for (const rid in doc.rels) {
+    const r = doc.rels[rid];
+    const inA = r.source === S || isDescendant(r.source, S), inB = r.target === S || isDescendant(r.target, S);
+    if (inA === inB) continue;
+    const rep = outerRep(inA ? r.target : r.source, S);
+    if (rep && doc.elements[rep]) need.add(rep);
+  }
+  // drop auto-placed ones that are no longer related
+  for (const id in v.placements) if (v.placements[id].auto && !need.has(id)) delete v.placements[id];
+  const B = boundaryRect(v);
+  const taken = () => Object.values(v.placements).concat([B]);
+  const hits = (r) => taken().some(o => r.x < o.x + o.w + 30 && r.x + r.w + 30 > o.x && r.y < o.y + o.h + 30 && r.y + r.h + 30 > o.y);
+  need.forEach(id => {
+    if (v.placements[id] || (v.dismissed || []).includes(id)) return;
+    const e = doc.elements[id], sz = defaultSize(e);
+    // people above the box, everything else to the right (then below, left)
+    const tries = [];
+    for (let k = 0; k < 12; k++) {
+      if (e.kind === 'person') tries.push({ x: B.x + k * (sz.w + 40), y: B.y - sz.h - 90 });
+      tries.push({ x: B.x + B.w + 110, y: B.y + k * (sz.h + 40) });
+      tries.push({ x: B.x + k * (sz.w + 40), y: B.y + B.h + 90 });
+      tries.push({ x: B.x - sz.w - 110, y: B.y + k * (sz.h + 40) });
+    }
+    const spot = tries.find(t => !hits({ ...t, w: sz.w, h: sz.h })) || tries[0];
+    v.placements[id] = { x: Math.round(spot.x), y: Math.round(spot.y), w: sz.w, h: sz.h, auto: true };
+  });
+}
+/* first free slot (row by row) inside the dashed box; if it's full, just below the last row — the box grows */
+function freeSpotInBoundary(v, spec) {
+  const B = boundaryRect(v), sz = defaultSize({ kind: spec.kind, shape: spec.shape });
+  const others = innerIds(v).map(id => v.placements[id]);
+  const free = r => !others.some(o => r.x < o.x + o.w + 30 && r.x + r.w + 30 > o.x && r.y < o.y + o.h + 30 && r.y + r.h + 30 > o.y);
+  const x0 = B.x + BPAD.l, y0 = B.y + BPAD.t, stepX = sz.w + 50, stepY = sz.h + 50;
+  for (let row = 0; row < 30; row++) {
+    const y = y0 + row * stepY;
+    const inside = y + sz.h <= B.y + B.h - BPAD.b;
+    for (let col = 0; col < 12; col++) {
+      const x = x0 + col * stepX;
+      if (x + sz.w > B.x + B.w - BPAD.r && col > 0) break;
+      const r = { x, y, w: sz.w, h: sz.h };
+      if (free(r) && (inside || row > 0)) return [x + sz.w / 2, y + sz.h / 2];
+    }
+  }
+  return [B.x + B.w / 2, B.y + B.h + sz.h];
+}
+function removeFromView(ids) {
+  const v = curView(); v.dismissed = v.dismissed || [];
+  ids.forEach(id => { delete v.placements[id]; if (!v.dismissed.includes(id)) v.dismissed.push(id); });
+}
+function contentBounds() {
+  const v = curView(); const rects = placedIds().map(id => v.placements[id]);
+  const B = boundaryRect(v); if (B) rects.push(B);
+  if (!rects.length) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  rects.forEach(p => { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.h); });
+  return { x0, y0, x1, y1 };
+}
+function parentViewId() { const path = crumbPath(); return path.length > 1 ? path[path.length - 2].viewId : null; }
+
 function layoutGrid(els, v) {
   const cols = Math.max(1, Math.ceil(Math.sqrt(els.length)));
   els.forEach((e, i) => {
@@ -232,6 +327,7 @@ function switchView(id, keepSelection) {
   if (doc.views[curViewId]) doc.views[curViewId].camera = { x: cam.x, y: cam.y, scale: cam.scale };
   curViewId = id;
   const v = curView();
+  syncRelated(v);
   if (v.camera) cam = { x: v.camera.x, y: v.camera.y, scale: v.camera.scale };
   else { cam = { x: 0, y: 0, scale: 1 }; fitView(); }
   if (!keepSelection) { sel.clear(); selRel = null; }
@@ -264,6 +360,7 @@ function crumbPath() {
    RENDER — breadcrumb, palette, tree, inspector, canvas
    ============================================================ */
 function afterStructuralChange() {
+  syncRelated();
   renderCrumbs(); renderPalette(); renderTree(); renderInspector(); draw();
 }
 
@@ -343,7 +440,12 @@ function renderPalette() {
     d.title = '끌어다 놓거나 클릭해서 추가';
     d.addEventListener('dragstart', e => { e.dataTransfer.setData('text/c4', JSON.stringify(spec)); e.dataTransfer.effectAllowed = 'copy'; d.classList.add('drag'); });
     d.addEventListener('dragend', () => d.classList.remove('drag'));
-    d.addEventListener('click', () => { const c = toWorld(VB.w / 2, VB.h / 2); createElementFromSpec(spec, c.x + (Math.random() * 40 - 20), c.y + (Math.random() * 40 - 20)); });
+    d.addEventListener('click', () => {
+      let c = toWorld(VB.w / 2, VB.h / 2);
+      const inner = hasBoundary(v) && !spec.external && spec.kind === (v.type === 'container' ? 'container' : 'component');
+      if (inner) { createElementFromSpec(spec, ...freeSpotInBoundary(v, spec)); return; }
+      createElementFromSpec(spec, c.x + (Math.random() * 40 - 20), c.y + (Math.random() * 40 - 20));
+    });
     pal.appendChild(d);
   });
   const hints = {
@@ -352,7 +454,7 @@ function renderPalette() {
     component: '이 컨테이너 안의 컴포넌트를 놓으세요.',
     deployment: '배포 노드를 놓고, 그 위에 컨테이너 인스턴스를 올리세요. 컨테이너 사이 관계가 인스턴스 사이에 자동으로 그려집니다.'
   };
-  $('#palHint').textContent = (hints[v.type] || '') + ' 관계는 요소 가장자리의 점을 끌어 다른 요소 위에 놓으면 만들어져요 (Alt+드래그도 돼요).';
+  $('#palHint').textContent = (hints[v.type] || '') + (hasBoundary(v) ? ' 점선 박스는 테두리를 끌어 옮기고, 더블클릭하면 상위 뷰로 돌아가요.' : '') + ' 관계는 요소 가장자리의 점을 끌어 다른 요소 위에 놓으면 만들어져요 (Alt+드래그도 돼요).';
 }
 function paletteIcon(spec) {
   const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('fill', 'none'); g.setAttribute('stroke', 'currentColor'); g.setAttribute('stroke-width', '1.7');
@@ -473,10 +575,14 @@ function viewEdges() {
       if (a && b) a.forEach(x => b.forEach(y => { if (x !== y) pushEdge(agg, x, y, r); }));
     }
   } else {
+    const S = hasBoundary(v) ? v.scopeId : null;
+    if (S) placed.add(S); // the dashed boundary stands in for the scope element
     for (const rid in doc.rels) {
       const r = doc.rels[rid];
       const a = elevate(r.source, placed), b = elevate(r.target, placed);
-      if (a && b && a !== b) pushEdge(agg, a, b, r);
+      if (!a || !b || a === b) continue;
+      if (S && ((a === S && isDescendant(b, S)) || (b === S && isDescendant(a, S)))) continue; // inside → own boundary
+      pushEdge(agg, a, b, r);
     }
   }
   const out = [...agg.values()];
@@ -510,6 +616,8 @@ function draw() {
 
   const v = curView();
   const placed = placedIds();
+  // scope boundary (behind edges and nodes)
+  if (hasBoundary(v)) drawBoundary(root, v);
   // edges first
   const edgeLayer = E('g'); root.appendChild(edgeLayer);
   viewEdges().forEach(ed => drawEdge(edgeLayer, ed));
@@ -524,7 +632,7 @@ function draw() {
   $('#zVal').textContent = Math.round(cam.scale * 100) + '%';
 }
 
-function nodeRect(id) { const p = curView().placements[id]; return p; }
+function nodeRect(id) { const v = curView(); if (hasBoundary(v) && id === v.scopeId) return boundaryRect(v); return v.placements[id]; }
 function center(id) { const p = nodeRect(id); return { x: p.x + p.w / 2, y: p.y + p.h / 2 }; }
 
 function drawEdge(layer, ed) {
@@ -568,6 +676,60 @@ function edgePoint(r, from, to) {
   return { x: from.x + dx * s, y: from.y + dy * s };
 }
 
+function drawBoundary(root, v) {
+  const B = boundaryRect(v), e = doc.elements[v.scopeId];
+  const g = E('g', { class: 'boundary' + (linking && linking.to === v.scopeId ? ' target' : '') });
+  const ink = cssVar('--seed-color-fg-neutral') || '#222', mute = cssVar('--seed-color-fg-neutral-muted') || '#555';
+  g.appendChild(E('rect', { x: B.x, y: B.y, width: B.w, height: B.h, rx: 6, fill: 'none', stroke: '#8a8a8a', 'stroke-width': 1.5, 'stroke-dasharray': '8 5', 'pointer-events': 'none' }));
+  // fat invisible border = grab area (interior stays click-through so canvas panning still works)
+  const grab = E('rect', { x: B.x, y: B.y, width: B.w, height: B.h, rx: 6, fill: 'none', stroke: 'transparent', 'stroke-width': 14, class: 'bgrab' });
+  g.appendChild(grab);
+  const typ = e.kind === 'system' ? (e.external ? '[External System]' : '[Software System]') : `[Container${e.tech ? ': ' + e.tech : ''}]`;
+  const t1 = E('text', { x: B.x + 14, y: B.y + B.h - 30, 'font-size': 15, 'font-weight': 700, fill: ink, class: 'btitle' }); t1.textContent = clip1(e.name || '(이름 없음)', B.w - 28, '700 15px Pretendard');
+  const t2 = E('text', { x: B.x + 14, y: B.y + B.h - 12, 'font-size': 12, fill: mute, class: 'btitle' }); t2.textContent = typ;
+  g.appendChild(t1); g.appendChild(t2);
+  const rz = E('rect', { x: B.x + B.w - 7, y: B.y + B.h - 7, width: 14, height: 14, rx: 3, class: 'bresize' });
+  g.appendChild(rz);
+  [grab, t1, t2].forEach(n => n.addEventListener('mousedown', ev => startBoundaryDrag(ev, 'move')));
+  rz.addEventListener('mousedown', ev => startBoundaryDrag(ev, 'resize'));
+  root.appendChild(g);
+}
+let bdrag = null, lastDown = null;
+function isDoubleDown(key) {
+  const now = Date.now(), dbl = lastDown && lastDown.key === key && now - lastDown.t < 400;
+  lastDown = dbl ? null : { key, t: now }; return dbl;
+}
+function startBoundaryDrag(ev, mode) {
+  if (ev.button !== 0) return;
+  ev.stopPropagation(); ev.preventDefault(); closeMenus();
+  const v = curView();
+  if (mode === 'move' && isDoubleDown('__boundary')) { const pv = parentViewId(); if (pv) switchView(pv); return; }
+  if (ev.altKey && mode === 'move') return startLink(ev, v.scopeId);
+  const r = stage.getBoundingClientRect();
+  const B = boundaryRect(v); v.boundary = { ...B };
+  const origin = {}; innerIds(v).forEach(id => origin[id] = { x: v.placements[id].x, y: v.placements[id].y });
+  bdrag = { mode, start: toWorld(ev.clientX - r.left, ev.clientY - r.top), B, origin, moved: false };
+  sel.clear(); selRel = null; renderInspector(); renderTree();
+  const mv = e2 => {
+    const w = toWorld(e2.clientX - r.left, e2.clientY - r.top);
+    const dx = w.x - bdrag.start.x, dy = w.y - bdrag.start.y;
+    if (Math.abs(dx) + Math.abs(dy) > 2) bdrag.moved = true;
+    if (bdrag.mode === 'move') {
+      v.boundary = { ...bdrag.B, x: Math.round(bdrag.B.x + dx), y: Math.round(bdrag.B.y + dy) };
+      for (const id in bdrag.origin) { v.placements[id].x = Math.round(bdrag.origin[id].x + dx); v.placements[id].y = Math.round(bdrag.origin[id].y + dy); }
+    } else {
+      v.boundary = { ...bdrag.B, w: Math.max(160, Math.round(bdrag.B.w + dx)), h: Math.max(120, Math.round(bdrag.B.h + dy)) };
+    }
+    draw();
+  };
+  const up = () => {
+    window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up);
+    if (bdrag && bdrag.moved) { v.boundary = boundaryRect(v); commit('bdrag'); }
+    bdrag = null; draw();
+  };
+  window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
+}
+
 function drawNode(root, id) {
   const e = doc.elements[id]; const p = curView().placements[id]; if (!e || !p) return;
   const g = E('g', { transform: `translate(${p.x},${p.y})`, 'data-id': id });
@@ -586,7 +748,7 @@ function drawNode(root, id) {
     g.appendChild(E('rect', { x: -4, y: -4, width: p.w + 8, height: p.h + 8, rx: 10, class: 'selbox' }));
   }
   // link handles on all four sides (visible on hover / when selected)
-  if (!linking && !(sel.size > 1 && sel.has(id))) {
+  if (!linking && !exporting && !(sel.size > 1 && sel.has(id))) {
     [[p.w / 2, -6], [p.w + 6, p.h / 2], [p.w / 2, p.h + 6], [-6, p.h / 2]].forEach(([cx, cy]) => {
       const hg = E('g', { class: 'linkhandle' });
       hg.appendChild(E('circle', { cx, cy, r: 14, class: 'linkhit' }));
@@ -597,7 +759,6 @@ function drawNode(root, id) {
     });
   }
   g.addEventListener('mousedown', ev => startNodeDrag(ev, id));
-  g.addEventListener('dblclick', ev => { ev.stopPropagation(); drillInto(id); });
   root.appendChild(g);
 }
 
@@ -685,14 +846,14 @@ stage.addEventListener('drop', e => {
 function createElementFromSpec(spec, x, y) {
   const v = curView();
   let parentId = null;
-  if (spec.kind === 'container') parentId = v.scopeId; // system scope
+  if (spec.kind === 'container') parentId = v.type === 'component' ? ((doc.elements[v.scopeId] || {}).parentId || null) : v.scopeId; // container view: inside the system; component view: a sibling container
   else if (spec.kind === 'component') parentId = v.scopeId; // container scope
   const e = {
     id: uid('e'), kind: spec.kind, shape: spec.kind === 'container' ? (spec.shape || 'box') : null,
     name: defaultName(spec.kind), desc: '', tech: '', external: !!spec.external, parentId, ofId: null
   };
   // component view: parent must be a container; container view: parent must be a system
-  if (spec.kind === 'container' && !(parentId && doc.elements[parentId] && doc.elements[parentId].kind === 'system')) e.parentId = v.scopeId;
+  if (spec.kind === 'container' && !(parentId && doc.elements[parentId] && doc.elements[parentId].kind === 'system')) e.parentId = null;
   if ((spec.kind === 'person' || spec.kind === 'system')) e.parentId = null;
   if (spec.kind === 'instance') { const conts = Object.values(doc.elements).filter(x => x.kind === 'container'); e.ofId = conts[0] ? conts[0].id : null; e.name = e.ofId ? doc.elements[e.ofId].name : '컨테이너 인스턴스'; }
   doc.elements[e.id] = e;
@@ -719,6 +880,7 @@ let drag = null;
 function startNodeDrag(ev, id) {
   if (ev.button !== 0) return;
   if (ev.altKey) return startLink(ev, id);
+  if (!ev.shiftKey && isDoubleDown(id)) { ev.stopPropagation(); drillInto(id); return; }
   ev.stopPropagation();
   closeMenus();
   if (ev.shiftKey) { if (sel.has(id)) sel.delete(id); else sel.add(id); selRel = null; draw(); renderInspector(); renderTree(); return; }
@@ -771,6 +933,12 @@ function nodeAt(w, exclude) {
     const score = (dist > 0 ? 1e9 + dist : 0) + p.w * p.h; // inside beats near; then smaller beats larger
     if (score < bestScore) { bestScore = score; best = id; }
   });
+  // nothing else here but inside / on the dashed boundary → the scope element itself
+  const v = curView();
+  if (!best && hasBoundary(v) && v.scopeId !== exclude && !isDescendant(exclude, v.scopeId)) {
+    const B = boundaryRect(v);
+    if (w.x >= B.x - tol && w.x <= B.x + B.w + tol && w.y >= B.y - tol && w.y <= B.y + B.h + tol) best = v.scopeId;
+  }
   return best;
 }
 function onLinkMove(ev) {
@@ -786,10 +954,10 @@ function drawLinkPreview() {
   if (!lay) { lay = E('g', { id: 'linkLayer', 'pointer-events': 'none' }); root.appendChild(lay); }
   while (lay.firstChild) lay.removeChild(lay.firstChild);
   const a = nodeRect(linking.from); if (!a || !linking.pt) return;
-  const ca = center(linking.from);
+  const ca = { x: a.x + a.w / 2, y: a.y + a.h / 2 };
   let p2 = linking.pt;
   if (linking.to) {
-    const b = nodeRect(linking.to), cb = center(linking.to);
+    const b = nodeRect(linking.to), cb = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
     lay.appendChild(E('rect', { x: b.x - 5, y: b.y - 5, width: b.w + 10, height: b.h + 10, rx: 12, class: 'linktarget' }));
     p2 = edgePoint(b, cb, ca);
   }
@@ -845,9 +1013,8 @@ function zoomAt(mx, my, factor) {
 }
 function zoomBy(f) { zoomAt(VB.w / 2, VB.h / 2, f); }
 function fitView() {
-  const ids = placedIds(); if (!ids.length) { cam = { x: 60, y: 60, scale: 1 }; draw(); return; }
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  ids.forEach(id => { const p = curView().placements[id]; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.h); });
+  const cb = contentBounds(); if (!cb) { cam = { x: 60, y: 60, scale: 1 }; draw(); return; }
+  const { x0, y0, x1, y1 } = cb;
   const pad = 60; const w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2;
   const s = clamp(Math.min(VB.w / w, VB.h / h), 0.2, 1.6);
   cam.scale = s; cam.x = (VB.w - (x1 + x0) * s) / 2; cam.y = (VB.h - (y1 + y0) * s) / 2;
@@ -899,7 +1066,7 @@ function renderElemInspector(ins, id) {
   on('#inspTech', 'input', e2 => { e.tech = e2.target.value; liveCommit(); draw(); });
   on('#inspOf', 'change', e2 => { e.ofId = e2.target.value; commit(); draw(); renderTree(); });
   on('#inspDrill', 'click', () => drillInto(id));
-  on('#inspRemove', 'click', () => { delete curView().placements[id]; sel.clear(); commit(); afterStructuralChange(); toast('이 뷰에서 뺐어요. (모델에는 남아 있어요)'); });
+  on('#inspRemove', 'click', () => { removeFromView([id]); sel.clear(); commit(); afterStructuralChange(); toast('이 뷰에서 뺐어요. (모델에는 남아 있어요)'); });
   on('#inspAdd', 'click', () => { addToView(id); });
   on('#inspDelete', 'click', () => confirmDeleteElement(id));
 }
@@ -908,6 +1075,7 @@ function liveCommit() { setDirty(true); clearTimeout(_liveT); _liveT = setTimeou
 
 function addToView(id) {
   const v = curView();
+  v.dismissed = (v.dismissed || []).filter(x => x !== id);
   const cx = toWorld(VB.w / 2, VB.h / 2); const e = doc.elements[id]; const size = defaultSize(e);
   v.placements[id] = { x: Math.round(cx.x - size.w / 2), y: Math.round(cx.y - size.h / 2), w: size.w, h: size.h };
   sel = new Set([id]); commit(); afterStructuralChange();
@@ -938,7 +1106,7 @@ function renderMultiInspector(ins) {
   ins.querySelector('#mAlignT').onclick = () => { const y = Math.min(...ids.map(i => P[i].y)); ids.forEach(i => P[i].y = y); commit(); draw(); };
   ins.querySelector('#mDistH').onclick = () => { const s = ids.slice().sort((a, b) => P[a].x - P[b].x); if (s.length < 3) return; const x0 = P[s[0]].x, x1 = P[s[s.length - 1]].x, step = (x1 - x0) / (s.length - 1); s.forEach((i, k) => P[i].x = Math.round(x0 + step * k)); commit(); draw(); };
   ins.querySelector('#mDistV').onclick = () => { const s = ids.slice().sort((a, b) => P[a].y - P[b].y); if (s.length < 3) return; const y0 = P[s[0]].y, y1 = P[s[s.length - 1]].y, step = (y1 - y0) / (s.length - 1); s.forEach((i, k) => P[i].y = Math.round(y0 + step * k)); commit(); draw(); };
-  ins.querySelector('#mRemove').onclick = () => { ids.forEach(i => delete curView().placements[i]); sel.clear(); commit(); afterStructuralChange(); };
+  ins.querySelector('#mRemove').onclick = () => { removeFromView(ids); sel.clear(); commit(); afterStructuralChange(); };
   ins.querySelector('#mDelete').onclick = () => confirmDeleteMany(ids);
 }
 
@@ -995,15 +1163,15 @@ function toggleTheme() { theme = theme === 'light' ? 'dark' : 'light'; applyThem
    EXPORT (PNG / SVG)
    ============================================================ */
 function buildExportSVG() {
-  const ids = placedIds(); if (!ids.length) return null;
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  ids.forEach(id => { const p = curView().placements[id]; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.h); });
+  const cb = contentBounds(); if (!cb) return null;
+  let { x0, y0, x1, y1 } = cb;
   const pad = 40; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
   const W = x1 - x0, H = y1 - y0;
   // reuse the live root by cloning current drawing transformed to origin
   const saveCam = { ...cam };
   cam = { x: -x0, y: -y0, scale: 1 };
   const prevVB = { ...VB }; VB = { w: W, h: H };
+  const prevSel = sel, prevRel = selRel; sel = new Set(); selRel = null; exporting = true;
   draw();
   const liveRoot = svg.querySelector('g');
   const out = document.createElementNS(SVGNS, 'svg');
@@ -1012,6 +1180,7 @@ function buildExportSVG() {
   // copy defs (arrow marker)
   const defs = svg.querySelector('defs').cloneNode(true); out.appendChild(defs);
   const clone = liveRoot.cloneNode(true); out.appendChild(clone);
+  exporting = false; sel = prevSel; selRel = prevRel;
   cam = saveCam; VB = prevVB; draw();
   return { svg: out, W, H };
 }
