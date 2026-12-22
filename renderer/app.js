@@ -435,6 +435,7 @@ function crumbPath() {
    ============================================================ */
 function afterStructuralChange() {
   syncRelated();
+  $('#projName').value = doc.name;
   renderCrumbs(); renderPalette(); renderTree(); renderInspector(); draw();
 }
 
@@ -1272,7 +1273,8 @@ function renderElemInspector(ins, id) {
   on('#inspDelete', 'click', () => confirmDeleteElement(id));
 }
 let _liveT = null;
-function liveCommit() { setDirty(true); clearTimeout(_liveT); _liveT = setTimeout(() => commit('edit'), 400); }
+function liveCommit() { setDirty(true); clearTimeout(_liveT); _liveT = setTimeout(flushLive, 400); }
+function flushLive() { if (!_liveT) return; clearTimeout(_liveT); _liveT = null; commit('edit'); } // also before saving, or the late commit marks the saved file as changed
 
 function addToView(id) {
   const v = curView();
@@ -1453,17 +1455,19 @@ function buildExportHTML(all) {
 }
 async function exportHTML(all) {
   const text = buildExportHTML(all); if (!text) { toast('내보낼 요소가 없어요.'); return; }
-  const name = all ? doc.name.replace(/[\\/:*?"<>|]+/g, '_') : viewFileName();
+  const name = all ? fileSafe(doc.name) : viewFileName();
   const res = await FileAPI.exportFile({ kind: 'html', defaultName: name + '.html', text });
   if (res.error) toast('내보내기 실패: ' + res.error);
   else if (!res.canceled) toast(all ? '모든 뷰를 HTML로 내보냈어요.' : 'HTML로 내보냈어요.');
 }
-function viewFileName() { const v = curView(); return (doc.name + '-' + (v.name || VIEW_LABEL[v.type])).replace(/[\\/:*?"<>|]+/g, '_'); }
+function fileSafe(name) { return name.replace(/[\\/:*?"<>|]+/g, '_'); }
+function viewFileName() { const v = curView(); return fileSafe(doc.name + '-' + (v.name || VIEW_LABEL[v.type])); }
 
 /* ============================================================
    FILE: new / open / save
    ============================================================ */
 function loadDoc(d, path) {
+  clearTimeout(_liveT); _liveT = null; // a pending edit belongs to the old project
   doc = d; filePath = path || null;
   curViewId = (landscapeView() || Object.values(doc.views)[0]).id;
   past = []; future = []; _lastSnap = snapshot(); commit._k = null;
@@ -1481,9 +1485,10 @@ async function doOpen(path) {
   toast('열었어요: ' + (res.path ? res.path.split(/[\\/]/).pop() : ''));
 }
 async function doSave(forceDialog) {
+  flushLive();
   doc.meta.updated = Date.now();
   const text = JSON.stringify(doc, null, 2);
-  const res = await FileAPI.saveProject({ text, path: forceDialog ? null : filePath, suggestedName: doc.name });
+  const res = await FileAPI.saveProject({ text, path: forceDialog ? null : filePath, suggestedName: fileSafe(doc.name) });
   if (res.canceled) return false; if (res.error) { toast('저장 실패: ' + res.error); return false; }
   filePath = res.path || filePath; setDirty(false);
   toast('저장했어요' + (res.path ? ': ' + res.path.split(/[\\/]/).pop() : ''));
@@ -1508,6 +1513,18 @@ if (isElectron) FileAPI.onDiscardResult(async r => {
    MENU / BUTTON WIRING
    ============================================================ */
 $('#btnSave').onclick = () => doSave(false);
+{ // project name — edits apply as you type (like the inspector); an empty name is never stored
+  const inp = $('#projName'); let before = '';
+  const rename = name => { if (name && name !== doc.name) { doc.name = name; liveCommit(); } };
+  inp.onfocus = () => { before = doc.name; commit._k = null; inp.select(); }; // its own undo step
+  inp.oninput = () => rename(inp.value.trim());
+  inp.onblur = () => { if (!inp.value.trim()) rename(before); inp.value = doc.name; inp.scrollLeft = 0; };
+  inp.onkeydown = e => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter') inp.blur();
+    else if (e.key === 'Escape') { rename(before); inp.value = doc.name; inp.blur(); }
+  };
+}
 $('#btnOpen').onclick = () => guard(() => doOpen());
 $('#btnTheme').onclick = toggleTheme;
 $('#tabDesign').onclick = goDesign;

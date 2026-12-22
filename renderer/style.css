@@ -68,7 +68,7 @@ input,textarea,select{font-family:inherit;color:inherit}
 .topbar{
   display:flex;align-items:center;gap:var(--seed-dimension-x2);
   padding:0 var(--seed-dimension-x4);min-height:var(--seed-dimension-x14);
-  background:var(--panel);border-bottom:1px solid var(--line);
+  background:var(--panel);border-bottom:1px solid var(--line);min-width:0;
 }
 .brand{
   display:flex;align-items:center;gap:var(--seed-dimension-x2);
@@ -77,6 +77,16 @@ input,textarea,select{font-family:inherit;color:inherit}
 }
 .brand-mark{width:28px;height:28px;flex:none}
 .brand b{font-weight:var(--seed-font-weight-bold);color:var(--brand-fg)}
+
+/* project name: reads as text, edits in place */
+.projName{
+  field-sizing:content;min-width:60px;max-width:280px;flex:0 1 auto;height:32px;padding:0 var(--seed-dimension-x2);
+  border:1px solid transparent;border-radius:var(--seed-radius-r1_5);background:transparent;margin-right:var(--seed-dimension-x2);
+  font-size:var(--seed-font-size-t4-static);font-weight:var(--seed-font-weight-bold);text-overflow:ellipsis;cursor:pointer;
+  transition:background var(--dur) var(--ease)
+}
+.projName:hover{background:var(--hover)}
+.projName:focus{background:var(--panel);border-color:var(--line-strong);cursor:text}
 
 /* 설계 | 배포 — SEED segmented control */
 .modeTabs{display:inline-flex;gap:2px;padding:3px;border-radius:var(--seed-radius-r2_5);background:var(--panel-2)}
