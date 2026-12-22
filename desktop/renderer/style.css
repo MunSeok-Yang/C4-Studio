@@ -126,6 +126,13 @@ input,textarea,select{font-family:inherit;color:inherit}
 }
 .navAdd:hover{border-color:var(--brand);color:var(--brand-fg);background:var(--brand-weak)}
 .navAdd svg{width:14px;height:14px}
+.navHidden{
+  display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 12px;border:none;border-radius:var(--seed-radius-full);
+  background:var(--brand-weak);color:var(--brand-fg);font-size:var(--seed-font-size-t3-static);font-weight:var(--seed-font-weight-bold)
+}
+.navHidden svg{width:15px;height:15px}
+.navHidden .caret{width:13px;height:13px;opacity:.8}
+.navHidden:hover{background:var(--seed-color-bg-brand-weak-pressed)}
 
 /* buttons → SEED ActionButton (small) */
 .tbtn{
@@ -353,6 +360,7 @@ input,textarea,select{font-family:inherit;color:inherit}
   padding:10px 12px;border-radius:var(--seed-radius-r2);font-size:var(--seed-font-size-t4-static);white-space:pre
 }
 .menu button:hover{background:var(--hover)}
+.menu .mtitle{padding:6px 12px 4px;font-size:var(--seed-font-size-t2-static);font-weight:var(--seed-font-weight-bold);color:var(--mute)}
 .menu .msep{height:1px;background:var(--line);margin:6px 4px}
 @keyframes menuIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 
@@ -398,3 +406,9 @@ input,textarea,select{font-family:inherit;color:inherit}
   transition:opacity var(--seed-duration-d4) var(--ease),transform var(--seed-duration-d4) var(--ease)
 }
 .toast.on{opacity:1;transform:translateY(0)}
+.toast{display:flex;align-items:center;gap:var(--seed-dimension-x4)}
+.toastAct{
+  border:none;background:transparent;padding:0;color:var(--brand);
+  font-size:var(--seed-font-size-t4-static);font-weight:var(--seed-font-weight-bold);white-space:nowrap
+}
+.toastAct:hover{text-decoration:underline}

@@ -17,11 +17,18 @@ function E(tag, attrs, kids) {
   return n;
 }
 let _toastN = 0;
-function toast(msg) {
-  const box = $('#toast'); const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+function toast(msg, action) {
+  const box = $('#toast'); const t = document.createElement('div'); t.className = 'toast';
+  t.appendChild(Object.assign(document.createElement('span'), { textContent: msg }));
+  const close = () => { t.classList.remove('on'); setTimeout(() => t.remove(), 250); };
+  if (action) { // e.g. { label: '되돌리기', run: fn }
+    const b = document.createElement('button'); b.className = 'toastAct'; b.textContent = action.label;
+    b.onclick = () => { close(); action.run(); };
+    t.appendChild(b);
+  }
   box.appendChild(t); requestAnimationFrame(() => t.classList.add('on'));
   const id = ++_toastN;
-  setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 250); }, 2600);
+  setTimeout(close, action ? 5000 : 2600);
   return id;
 }
 
@@ -155,7 +162,8 @@ function normalize(raw) {
     const b = v.boundary;
     d.views[idOk] = { id: idOk, type: v.type, scopeId: (typeof v.scopeId === 'string' && d.elements[v.scopeId]) ? v.scopeId : null, name: typeof v.name === 'string' ? v.name : VIEW_LABEL[v.type], placements: pl, order: order++, camera: v.camera && typeof v.camera === 'object' ? { x: +v.camera.x || 0, y: +v.camera.y || 0, scale: clamp(+v.camera.scale || 1, .2, 3) } : null,
       boundary: b && typeof b === 'object' ? { x: +b.x || 0, y: +b.y || 0, w: clamp(+b.w || 640, 120, 6000), h: clamp(+b.h || 420, 80, 6000) } : null,
-      dismissed: Array.isArray(v.dismissed) ? v.dismissed.filter(x => typeof x === 'string' && d.elements[x]) : [] };
+      dismissed: Array.isArray(v.dismissed) ? v.dismissed.filter(x => typeof x === 'string' && d.elements[x]) : [],
+      hiddenRels: Array.isArray(v.hiddenRels) ? v.hiddenRels.filter(x => typeof x === 'string' && d.rels[x]) : [] };
   }
   // ensure a landscape context view exists
   if (!Object.values(d.views).some(v => v.type === 'context' && v.scopeId == null)) {
@@ -253,7 +261,7 @@ function outerRep(x, scopeId) {
 function syncRelated(v) {
   v = v || curView(); if (!hasBoundary(v)) return;
   const S = v.scopeId, need = new Set();
-  for (const rid in doc.rels) {
+  for (const rid in doc.rels) { // hidden relationships still count: hiding an arrow must not remove the elements it joins
     const r = doc.rels[rid];
     const inA = r.source === S || isDescendant(r.source, S), inB = r.target === S || isDescendant(r.target, S);
     if (inA === inB) continue;
@@ -297,6 +305,72 @@ function freeSpotInBoundary(v, spec) {
     }
   }
   return [B.x + B.w / 2, B.y + B.h + sz.h];
+}
+/* relationships hidden in one view only (the model keeps them) */
+function isRelHidden(v, rid) { return !!(v.hiddenRels && v.hiddenRels.includes(rid)); }
+/* is view O the same as V or one of its parents (context → container → component)? */
+function isAncestorView(O, V) {
+  if (!O || !V) return false;
+  if (O.id === V.id) return true;
+  if (V.type === 'deployment' || O.type === 'deployment') return false;
+  if (O.type === 'context' && O.scopeId == null) return true;
+  if (O.type === 'container' && V.type === 'component') { const c = doc.elements[V.scopeId]; return !!c && c.parentId === O.scopeId; }
+  return false;
+}
+function relVisibleIn(v, rid) { return !isRelHidden(v, rid); }
+/* parent views of v (context ← container ← component) that exist */
+function ancestorViews(v) { v = v || curView(); return Object.values(doc.views).filter(O => O.id !== v.id && isAncestorView(O, v)); }
+function hiddenInParents(rids, v) { const ps = ancestorViews(v); return ps.length > 0 && ps.every(O => rids.every(r => isRelHidden(O, r))); }
+function toggleRelsInParents(rids) {
+  const ps = ancestorViews(); if (!ps.length) return;
+  const hide = !hiddenInParents(rids);
+  ps.forEach(O => {
+    O.hiddenRels = O.hiddenRels || [];
+    if (hide) rids.forEach(r => { if (!O.hiddenRels.includes(r)) O.hiddenRels.push(r); });
+    else O.hiddenRels = O.hiddenRels.filter(r => !rids.includes(r));
+  });
+  commit(); afterStructuralChange();
+  toast(hide ? `부모 뷰 ${ps.length}곳에서 이 화살표를 숨겼어요.` : '부모 뷰에서 다시 보여줘요.');
+}
+/* right-click on an arrow */
+function relMenu(ev, rid) {
+  ev.preventDefault(); ev.stopPropagation();
+  selRel = rid; sel.clear(); draw(); renderInspector(); renderTree();
+  const rids = edgeRelsFor(rid), items = [{ label: '이 뷰에서 숨기기', act: 'hide' }];
+  if (ancestorViews().length) items.push({ label: hiddenInParents(rids) ? '부모 뷰에서 다시 보이기' : '부모 뷰에서 숨기기', act: 'parents' });
+  items.push({ sep: true }, { label: '관계 삭제…', act: 'del' });
+  const at = { getBoundingClientRect: () => ({ left: ev.clientX, bottom: ev.clientY }) };
+  simpleMenu(at, items, it => it.act === 'hide' ? hideRelsInView(rids) : it.act === 'parents' ? toggleRelsInParents(rids) : confirmDeleteRel(rid));
+}
+function hiddenRelCount(v) { v = v || curView(); return (v.hiddenRels || []).filter(rid => doc.rels[rid]).length; }
+/* the drawn arrow that carries a relationship (one arrow can stand for several, e.g. lifted from inside a system) */
+function edgeRelsFor(rid) { const ed = viewEdges().find(e => e.rels.includes(rid)); return ed ? ed.rels.slice() : [rid]; }
+function hideRelsInView(rids) {
+  const v = curView(); v.hiddenRels = v.hiddenRels || [];
+  rids.forEach(r => { if (!v.hiddenRels.includes(r)) v.hiddenRels.push(r); });
+  if (rids.includes(selRel)) selRel = null;
+  commit(); afterStructuralChange();
+  const vid = v.id;
+  toast('이 뷰에서 화살표를 숨겼어요.', { label: '되돌리기', run: () => showRelsInView(rids, vid) });
+}
+function showRelsInView(rids, vid) {
+  const v = doc.views[vid || curViewId]; if (!v) return;
+  v.hiddenRels = (v.hiddenRels || []).filter(r => !rids.includes(r));
+  commit(); afterStructuralChange();
+}
+function showHiddenRels() { const v = curView(); v.hiddenRels = []; commit(); afterStructuralChange(); toast('숨긴 화살표를 모두 다시 보여줘요.'); }
+/* the "숨긴 관계" button: list each hidden arrow so it can be brought back one by one */
+function openHiddenMenu(anchor) {
+  const v = curView(), nm = eid => (doc.elements[eid] && doc.elements[eid].name) || '?';
+  const ids = (v.hiddenRels || []).filter(r => doc.rels[r]);
+  const items = ids.map(rid => { const r = doc.rels[rid]; return { label: `${nm(r.source)} → ${nm(r.target)}` + (r.label ? `  ·  ${r.label}` : ''), rid }; });
+  items.push({ sep: true }, { label: '모두 다시 보이기', all: true });
+  simpleMenu(anchor, items, it => { if (it.all) showHiddenRels(); else { showRelsInView([it.rid]); toast('화살표를 다시 보여줘요.'); } });
+  const m = document.querySelector('.menu');
+  if (m) { // right-align under the button, title on top
+    const r = anchor.getBoundingClientRect(); m.style.left = Math.max(8, r.right - m.offsetWidth) + 'px';
+    m.insertBefore(Object.assign(document.createElement('div'), { className: 'mtitle', textContent: '눌러서 다시 보이기' }), m.firstChild);
+  }
 }
 function removeFromView(ids) {
   const v = curView(); v.dismissed = v.dismissed || [];
@@ -412,6 +486,12 @@ function renderCrumbs() {
       b.oncontextmenu = (ev) => { ev.preventDefault(); simpleMenu(b, [{ label: '이름 바꾸기', act: 'rename' }, { label: '배포 뷰 삭제', act: 'del' }], it => it.act === 'rename' ? renameDeployView(dv.id) : confirmDeleteDeployView(dv.id)); };
     });
     const nb = add('button', 'navAdd', PLUS + '<span>새 배포 뷰</span>'); nb.onclick = newDeploymentView;
+  }
+  const hidden = hiddenRelCount(v);
+  if (hidden) {
+    add('span', 'spacer');
+    const hb = add('button', 'navHidden', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-3.1 4.2M6.6 6.6A13 13 0 0 0 2 12c1 2.5 5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>숨긴 화살표 ${hidden}개<svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`);
+    hb.title = '숨긴 화살표 목록 — 골라서 다시 보이기'; hb.onclick = () => openHiddenMenu(hb);
   }
 }
 function renameDeployView(id) {
@@ -677,6 +757,7 @@ function viewEdges() {
     const instByContainer = {};
     placed.forEach(id => { const e = doc.elements[id]; if (e && e.kind === 'instance' && e.ofId) (instByContainer[e.ofId] = instByContainer[e.ofId] || []).push(id); });
     for (const rid in doc.rels) {
+      if (isRelHidden(v, rid)) continue;
       const r = doc.rels[rid];
       const a = instByContainer[r.source], b = instByContainer[r.target];
       if (a && b) a.forEach(x => b.forEach(y => { if (x !== y) pushEdge(agg, x, y, r); }));
@@ -685,6 +766,7 @@ function viewEdges() {
     const S = hasBoundary(v) ? v.scopeId : null;
     if (S) placed.add(S); // the dashed boundary stands in for the scope element
     for (const rid in doc.rels) {
+      if (!relVisibleIn(v, rid)) continue;
       const r = doc.rels[rid];
       const a = elevate(r.source, placed), b = elevate(r.target, placed);
       if (!a || !b || a === b) continue;
@@ -756,7 +838,8 @@ function drawEdge(layer, ed, labelLayer) {
   // transparent hit line for easier clicking
   const hit = E('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: 'transparent', 'stroke-width': 14 });
   hit.style.cursor = 'pointer';
-  hit.addEventListener('mousedown', e => { e.stopPropagation(); selRel = ed.rels[0]; sel.clear(); draw(); renderInspector(); });
+  hit.addEventListener('mousedown', e => { if (e.button !== 0) return; e.stopPropagation(); selRel = ed.rels[0]; sel.clear(); draw(); renderInspector(); });
+  hit.addEventListener('contextmenu', e => relMenu(e, ed.rels[0]));
   layer.appendChild(hit);
   const line = E('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: selected ? PINK : EDGE, 'stroke-width': selected ? 2.2 : 1.6, 'marker-end': selected ? 'url(#arrowPink)' : 'url(#arrow)' });
   line.style.pointerEvents = 'none';
@@ -1091,7 +1174,14 @@ function onLinkUp() {
 function addRelationship(source, target) {
   // avoid exact duplicate — select the existing one instead
   const dup = Object.values(doc.rels).find(r => r.source === source && r.target === target);
-  if (dup) { selRel = dup.id; sel.clear(); draw(); renderInspector(); renderTree(); toast('이미 있는 관계예요.'); return; }
+  if (dup) {
+    const v = curView();
+    if (!relVisibleIn(v, dup.id)) { // it exists but is hidden here → show it again
+      v.hiddenRels = (v.hiddenRels || []).filter(x => x !== dup.id);
+      selRel = dup.id; sel.clear(); commit(); afterStructuralChange(); toast('숨겨 둔 관계를 다시 표시했어요.'); return;
+    }
+    selRel = dup.id; sel.clear(); draw(); renderInspector(); renderTree(); toast('이미 있는 관계예요.'); return;
+  }
   const r = { id: uid('r'), source, target, label: '사용', tech: '', desc: '' };
   doc.rels[r.id] = r; selRel = r.id; sel.clear();
   commit(); afterStructuralChange();
@@ -1198,10 +1288,12 @@ function renderRelInspector(ins) {
     <div class="insp-note">${esc(nm(r.source))} → ${esc(nm(r.target))}</div>
     ${fld('설명/레이블', `<input id="relLabel" maxlength="200" value="${esc(r.label)}">`)}
     ${fld('기술', `<input id="relTech" maxlength="120" placeholder="예: HTTPS/JSON" value="${esc(r.tech)}">`)}
-    <div class="insp-actions"><button class="danger" id="relDel">관계 삭제</button></div>`;
+    <div class="insp-actions"><button id="relHide">이 뷰에서 숨기기</button>${ancestorViews().length ? `<button id="relParents">${hiddenInParents(edgeRelsFor(selRel)) ? '부모 뷰에서 다시 보이기' : '부모 뷰에서 숨기기'}</button>` : ''}<button class="danger" id="relDel">관계 삭제</button></div>`;
   ins.querySelector('#relLabel').addEventListener('input', e => { r.label = e.target.value; liveCommit(); draw(); });
   ins.querySelector('#relTech').addEventListener('input', e => { r.tech = e.target.value; liveCommit(); draw(); });
   ins.querySelector('#relDel').addEventListener('click', () => confirmDeleteRel(selRel));
+  ins.querySelector('#relHide').addEventListener('click', () => hideRelsInView(edgeRelsFor(selRel)));
+  const rp = ins.querySelector('#relParents'); if (rp) rp.addEventListener('click', () => toggleRelsInParents(edgeRelsFor(selRel)));
 }
 function renderMultiInspector(ins) {
   ins.innerHTML = `<h3>${sel.size}개 선택됨</h3>
@@ -1420,10 +1512,14 @@ function deleteSelectionWithConfirm() {
 function confirmDeleteRel(rid) {
   const r = doc.rels[rid]; if (!r) return;
   const nm = eid => (doc.elements[eid] && doc.elements[eid].name) || '?';
-  const body = `${nm(r.source)} → ${nm(r.target)}` + (r.label ? `\n“${r.label}”` : '') + '\n모든 뷰에서 이 관계가 사라져요.';
+  const arrow = edgeRelsFor(rid);
+  const body = `${nm(r.source)} → ${nm(r.target)}` + (r.label ? `\n“${r.label}”` : '')
+    + '\n삭제하면 모든 뷰에서 이 관계가 사라져요.'
+    + (arrow.length > 1 ? `\n이 화살표는 관계 ${arrow.length}개를 묶어 보여줘요. 숨기기는 화살표 전체에, 삭제는 선택한 관계에만 적용돼요.` : '');
   openModal(`<h2>관계 삭제</h2><p style="white-space:pre-line;color:var(--mute);line-height:1.6">${esc(body)}</p>
-    <div class="mrow"><button id="mCancel">취소</button><button class="danger" id="mOk">삭제</button></div>
+    <div class="mrow"><button id="mCancel">취소</button><button id="mViewOnly">이 뷰에서만 숨기기</button><button class="danger" id="mOk">삭제</button></div>
     <p class="mkeys">Enter 삭제 · Esc 취소</p>`);
+  $('#mViewOnly').onclick = () => { closeModal(); hideRelsInView(arrow); };
   $('#mOk').onclick = () => { closeModal(); delete doc.rels[rid]; if (selRel === rid) selRel = null; commit(); afterStructuralChange(); toast('관계를 삭제했어요. (Ctrl+Z로 되돌리기)'); };
   $('#mCancel').onclick = closeModal;
   $('#mOk').focus();
