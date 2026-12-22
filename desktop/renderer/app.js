@@ -727,9 +727,11 @@ function draw() {
   if (hasBoundary(v)) drawBoundary(root, v);
   // edges first
   const edgeLayer = E('g'); root.appendChild(edgeLayer);
-  viewEdges().forEach(ed => drawEdge(edgeLayer, ed));
+  const labelLayer = E('g');
+  viewEdges().forEach(ed => drawEdge(edgeLayer, ed, labelLayer));
   // nodes
   placed.forEach(id => drawNode(root, id));
+  root.appendChild(labelLayer); // relationship labels sit on top so short edges don't hide them under nodes
 
   // empty hint
   const eh = $('#emptyHint');
@@ -742,7 +744,8 @@ function draw() {
 function nodeRect(id) { const v = curView(); if (hasBoundary(v) && id === v.scopeId) return boundaryRect(v); return v.placements[id]; }
 function center(id) { const p = nodeRect(id); return { x: p.x + p.w / 2, y: p.y + p.h / 2 }; }
 
-function drawEdge(layer, ed) {
+function drawEdge(layer, ed, labelLayer) {
+  const lab_ = labelLayer || layer;
   const a = nodeRect(ed.from), b = nodeRect(ed.to); if (!a || !b) return;
   const c1 = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, c2 = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
   let p1 = edgePoint(a, c1, c2), p2 = edgePoint(b, c2, c1);
@@ -769,9 +772,9 @@ function drawEdge(layer, ed) {
     if (tech) rows.push({ t: clip1(tech, 190, '400 11px Pretendard'), font: '400 11px Pretendard', size: 11, weight: 400, fill: '#666', lh: 14 });
     const w = Math.min(Math.max(...rows.map(r => { _mc.font = r.font; return _mc.measureText(r.t).width; })) + 14, 220);
     const h = rows.reduce((a, r) => a + r.lh, 0) + 8;
-    layer.appendChild(E('rect', { x: mx - w / 2, y: my - h / 2, width: w, height: h, rx: 6, fill: '#fbfcfe', stroke: '#e3e8ef', 'pointer-events': 'none' }));
+    lab_.appendChild(E('rect', { x: mx - w / 2, y: my - h / 2, width: w, height: h, rx: 6, fill: '#fbfcfe', stroke: '#e3e8ef', 'pointer-events': 'none' }));
     let y = my - h / 2 + 4;
-    rows.forEach(r => { y += r.lh; const txt = E('text', { x: mx, y: y - 3, 'text-anchor': 'middle', 'font-size': r.size, 'font-weight': r.weight, fill: r.fill, 'pointer-events': 'none' }); txt.textContent = r.t; layer.appendChild(txt); });
+    rows.forEach(r => { y += r.lh; const txt = E('text', { x: mx, y: y - 3, 'text-anchor': 'middle', 'font-size': r.size, 'font-weight': r.weight, fill: r.fill, 'pointer-events': 'none' }); txt.textContent = r.t; lab_.appendChild(txt); });
   }
 }
 function edgePoint(r, from, to) {
@@ -789,16 +792,18 @@ function drawBoundary(root, v) {
   const ink = cssVar('--seed-color-fg-neutral') || '#222', mute = cssVar('--seed-color-fg-neutral-muted') || '#555';
   g.appendChild(E('rect', { x: B.x, y: B.y, width: B.w, height: B.h, rx: 6, fill: 'none', stroke: '#8a8a8a', 'stroke-width': 1.5, 'stroke-dasharray': '8 5', 'pointer-events': 'none' }));
   // fat invisible border = grab area (interior stays click-through so canvas panning still works)
-  const grab = E('rect', { x: B.x, y: B.y, width: B.w, height: B.h, rx: 6, fill: 'none', stroke: 'transparent', 'stroke-width': 14, class: 'bgrab' });
-  g.appendChild(grab);
+  const grab = exporting ? null : E('rect', { x: B.x, y: B.y, width: B.w, height: B.h, rx: 6, fill: 'none', stroke: 'transparent', 'stroke-width': 14, class: 'bgrab' });
+  if (grab) g.appendChild(grab);
   const typ = e.kind === 'system' ? (e.external ? '[External System]' : '[Software System]') : `[Container${e.tech ? ': ' + e.tech : ''}]`;
   const t1 = E('text', { x: B.x + 14, y: B.y + B.h - 30, 'font-size': 15, 'font-weight': 700, fill: ink, class: 'btitle' }); t1.textContent = clip1(e.name || '(이름 없음)', B.w - 28, '700 15px Pretendard');
   const t2 = E('text', { x: B.x + 14, y: B.y + B.h - 12, 'font-size': 12, fill: mute, class: 'btitle' }); t2.textContent = typ;
   g.appendChild(t1); g.appendChild(t2);
-  const rz = E('rect', { x: B.x + B.w - 7, y: B.y + B.h - 7, width: 14, height: 14, rx: 3, class: 'bresize' });
-  g.appendChild(rz);
-  [grab, t1, t2].forEach(n => n.addEventListener('mousedown', ev => startBoundaryDrag(ev, 'move')));
-  rz.addEventListener('mousedown', ev => startBoundaryDrag(ev, 'resize'));
+  if (!exporting) { // editing handles only on screen — their look comes from app CSS, which exports don't carry
+    const rz = E('rect', { x: B.x + B.w - 7, y: B.y + B.h - 7, width: 14, height: 14, rx: 3, class: 'bresize' });
+    g.appendChild(rz);
+    [grab, t1, t2].forEach(n => n.addEventListener('mousedown', ev => startBoundaryDrag(ev, 'move')));
+    rz.addEventListener('mousedown', ev => startBoundaryDrag(ev, 'resize'));
+  }
   root.appendChild(g);
 }
 let bdrag = null, lastDown = null;
@@ -1282,6 +1287,7 @@ function buildExportSVG() {
   const liveRoot = svg.querySelector('g');
   const out = document.createElementNS(SVGNS, 'svg');
   out.setAttribute('xmlns', SVGNS); out.setAttribute('width', W); out.setAttribute('height', H); out.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  out.setAttribute('font-family', 'Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", "Noto Sans KR", Roboto, Arial, sans-serif');
   out.appendChild(E('rect', { x: 0, y: 0, width: W, height: H, fill: cssVar('--canvas') }));
   // copy defs (arrow marker)
   const defs = svg.querySelector('defs').cloneNode(true); out.appendChild(defs);
