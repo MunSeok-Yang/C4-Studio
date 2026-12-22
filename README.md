@@ -12,7 +12,8 @@ C4 모델 아키텍처 다이어그램을 그리는 데스크톱 앱입니다(El
 - **배포 뷰**: 배포 노드 위에 컨테이너 인스턴스를 올리면, 컨테이너 사이의 관계가 인스턴스 사이에 자동으로 그려집니다.
 - **컨테이너 모양**: 기본 · 데이터베이스 · 파일시스템 · 모바일 앱 · 웹 브라우저 · 큐/버스.
 - **로컬 저장**: 프로젝트마다 `.c4json` 파일. `.c4json` 파일을 더블클릭해 열 수 있습니다(파일 연결).
-- **PNG / SVG 내보내기**, 다크/라이트 모드, 실행 취소/다시 실행, 다중 선택·정렬.
+- **PNG / SVG / HTML 내보내기**: HTML은 지금 보는 뷰 또는 **모든 뷰**를 파일 하나로 저장합니다. 앱 없이 브라우저에서 열어 이동·확대하고, 요소를 클릭해 설명과 관계를 볼 수 있습니다. 모든 뷰를 담으면 더블클릭으로 하위 뷰에 들어갑니다.
+- 다크/라이트 모드, 실행 취소/다시 실행, 다중 선택·정렬.
 - 디자인: 당근 [SEED 디자인 시스템](https://github.com/daangn/seed-design) 토큰(`@seed-design/css`, Apache-2.0)을 사용합니다.
 
 ## 요구 사항
@@ -77,6 +78,6 @@ npm run dist:linux    # Linux (AppImage)
 | --- | --- |
 | `main.js` | Electron 메인 프로세스(창, 메뉴, 파일 열기·저장 대화상자) |
 | `preload.js` | 렌더러에 노출하는 파일 API |
-| `renderer/` | 앱 화면(`index.html`, `app.js`, `style.css`, SEED CSS) |
+| `renderer/` | 앱 화면(`index.html`, `app.js`, `export-html.js`(HTML 내보내기), `style.css`, SEED CSS) |
 | `build/`, `assets/` | 앱 아이콘 |
 | `scripts/afterPack.js` | 빌드 후 exe에 아이콘·버전 기록 |

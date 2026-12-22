@@ -48,6 +48,8 @@ function buildMenu() {
         { type: 'separator' },
         { label: 'PNG로 내보내기…', click: () => send('export-png') },
         { label: 'SVG로 내보내기…', click: () => send('export-svg') },
+        { label: 'HTML로 내보내기…', click: () => send('export-html') },
+        { label: '모든 뷰를 HTML로 내보내기…', click: () => send('export-html-all') },
         { type: 'separator' },
         isMac ? { role: 'close', label: '창 닫기' } : { role: 'quit', label: '끝내기' }
       ]
@@ -175,6 +177,7 @@ ipcMain.handle('dialog:exportFile', async (e, args) => {
     defaultPath: args.defaultName || 'diagram',
     filters: args.kind === 'png'
       ? [{ name: 'PNG 이미지', extensions: ['png'] }]
+      : args.kind === 'html' ? [{ name: 'HTML 문서', extensions: ['html'] }]
       : [{ name: 'SVG 이미지', extensions: ['svg'] }]
   });
   if (r.canceled || !r.filePath) return { canceled: true };

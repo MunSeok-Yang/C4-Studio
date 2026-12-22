@@ -78,7 +78,7 @@ const FileAPI = isElectron ? window.c4api : {
   exportFile(args) {
     let href;
     if (args.kind === 'png') href = 'data:image/png;base64,' + args.base64;
-    else href = URL.createObjectURL(new Blob([args.text], { type: 'image/svg+xml' }));
+    else href = URL.createObjectURL(new Blob([args.text], { type: args.kind === 'html' ? 'text/html' : 'image/svg+xml' }));
     const a = document.createElement('a'); a.href = href; a.download = args.defaultName || 'diagram'; a.click();
     if (args.kind !== 'png') setTimeout(() => URL.revokeObjectURL(href), 1000);
     return Promise.resolve({ canceled: false });
@@ -1363,7 +1363,7 @@ function applyTheme() { document.documentElement.setAttribute('data-theme', them
 function toggleTheme() { theme = theme === 'light' ? 'dark' : 'light'; applyTheme(); }
 
 /* ============================================================
-   EXPORT (PNG / SVG)
+   EXPORT (PNG / SVG / HTML)
    ============================================================ */
 function buildExportSVG() {
   const cb = contentBounds(); if (!cb) return null;
@@ -1406,6 +1406,57 @@ function exportPNG() {
   };
   img.onerror = () => toast('PNG 생성에 실패했어요.');
   img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(text)));
+}
+/* HTML: one self-contained page — see export-html.js */
+function viewTitle(v) { return hasBoundary(v) ? (doc.elements[v.scopeId].name || '(이름 없음)') + ' · ' + VIEW_LABEL[v.type] : v.name || VIEW_LABEL[v.type]; }
+/* the current view as data for the page; included = ids of all views in the page (links go only to those) */
+function htmlViewData(included) {
+  const r = buildExportSVG(); if (!r) return null;
+  const v = curView();
+  r.svg.querySelector('rect').remove(); // the page paints the background itself, beyond the diagram's edges too
+  r.svg.querySelectorAll('line[stroke="transparent"]').forEach(n => n.remove()); // click targets for editing only
+  // ids must be unique in a page with several SVGs — a marker inside a hidden view would not be drawn
+  r.svg.querySelectorAll('#grid, #arrowPink').forEach(n => n.remove());
+  r.svg.querySelector('#arrow').id = 'arrow-' + v.id;
+  r.svg.querySelectorAll('[marker-end]').forEach(n => n.setAttribute('marker-end', `url(#arrow-${v.id})`));
+  const nameOf = id => doc.elements[id].name || '(이름 없음)';
+  const elements = {};
+  placedIds().forEach(id => {
+    const e = doc.elements[id], p = v.placements[id];
+    const child = e.kind === 'system' ? childViewFor('container', id) : e.kind === 'container' ? childViewFor('component', id) : null;
+    elements[id] = { name: nameOf(id), type: typeText(e), desc: e.desc || '', w: p.w, h: p.h, drill: child && included.has(child.id) ? child.id : null };
+  });
+  const edges = viewEdges().map(x => ({ from: x.from, to: x.to, fromName: nameOf(x.from), toName: nameOf(x.to), label: x.labels.join(', '), tech: x.techs.join(', ') }));
+  const path = included.size > 1 ? crumbPath().map(c => ({ label: c.label, view: included.has(c.viewId) ? c.viewId : null })) : [];
+  return { id: v.id, type: v.type, label: VIEW_LABEL[v.type], title: viewTitle(v), path, width: r.W, height: r.H, elements, edges, svg: new XMLSerializer().serializeToString(r.svg) };
+}
+/* every reachable view, in reading order: context, each system's containers followed by their components, deployments */
+function allViewsInOrder() {
+  const byOrder = type => Object.values(doc.views).filter(v => v.type === type && (type === 'deployment' || hasBoundary(v))).sort((a, b) => (a.order || 0) - (b.order || 0));
+  const comps = byOrder('component'), out = [landscapeView()];
+  byOrder('container').forEach(v => out.push(v, ...comps.filter(c => doc.elements[c.scopeId].parentId === v.scopeId)));
+  return [...new Set([...out, ...comps, ...byOrder('deployment')])];
+}
+function buildExportHTML(all) {
+  // work on a copy: views that weren't opened lately get their related elements placed first, and exporting must not edit the project
+  const liveDoc = doc, liveView = curViewId;
+  try {
+    doc = JSON.parse(JSON.stringify(doc));
+    const list = all ? allViewsInOrder() : [curView()];
+    list.forEach(v => syncRelated(v));
+    const filled = list.filter(v => Object.keys(v.placements).some(id => doc.elements[id]) || (!all && hasBoundary(v)));
+    if (!filled.length) return null;
+    const included = new Set(filled.map(v => v.id));
+    const views = filled.map(v => { curViewId = v.id; return htmlViewData(included); });
+    return buildViewerHTML({ project: doc.name, dark: theme === 'dark', canvas: cssVar('--canvas'), start: views[0].id, views });
+  } finally { doc = liveDoc; curViewId = liveView; draw(); }
+}
+async function exportHTML(all) {
+  const text = buildExportHTML(all); if (!text) { toast('내보낼 요소가 없어요.'); return; }
+  const name = all ? doc.name.replace(/[\\/:*?"<>|]+/g, '_') : viewFileName();
+  const res = await FileAPI.exportFile({ kind: 'html', defaultName: name + '.html', text });
+  if (res.error) toast('내보내기 실패: ' + res.error);
+  else if (!res.canceled) toast(all ? '모든 뷰를 HTML로 내보냈어요.' : 'HTML로 내보냈어요.');
 }
 function viewFileName() { const v = curView(); return (doc.name + '-' + (v.name || VIEW_LABEL[v.type])).replace(/[\\/:*?"<>|]+/g, '_'); }
 
@@ -1461,7 +1512,7 @@ $('#btnOpen').onclick = () => guard(() => doOpen());
 $('#btnTheme').onclick = toggleTheme;
 $('#tabDesign').onclick = goDesign;
 $('#tabDeploy').onclick = goDeploy;
-$('#btnExport').onclick = (e) => simpleMenu(e.currentTarget, [{ label: 'PNG로 내보내기', act: 'png' }, { label: 'SVG로 내보내기', act: 'svg' }], it => it.act === 'png' ? exportPNG() : exportSVG());
+$('#btnExport').onclick = (e) => simpleMenu(e.currentTarget, [{ label: 'PNG로 내보내기', act: 'png' }, { label: 'SVG로 내보내기', act: 'svg' }, { label: 'HTML로 내보내기', act: 'html' }, { sep: true }, { label: '모든 뷰를 HTML로 내보내기', act: 'htmlAll' }], it => ({ png: exportPNG, svg: exportSVG, html: () => exportHTML(false), htmlAll: () => exportHTML(true) })[it.act]());
 $('#zIn').onclick = () => zoomBy(1.2);
 $('#zOut').onclick = () => zoomBy(1 / 1.2);
 $('#zVal').onclick = () => fitView();
@@ -1478,6 +1529,8 @@ FileAPI.onMenu((action, payload) => {
     case 'save-as': doSave(true); break;
     case 'export-png': exportPNG(); break;
     case 'export-svg': exportSVG(); break;
+    case 'export-html': exportHTML(false); break;
+    case 'export-html-all': exportHTML(true); break;
     case 'toggle-theme': toggleTheme(); break;
     case 'zoom-in': zoomBy(1.2); break;
     case 'zoom-out': zoomBy(1 / 1.2); break;
@@ -1564,4 +1617,4 @@ applyTheme();
 resize();
 loadDoc(newDoc());
 // expose for tests
-window.__c4 = { get doc() { return doc; }, get sel() { return sel; }, get cam() { return cam; }, get curViewId() { return curViewId; }, createElementFromSpec, addRelationship, drillInto, switchView, normalize, newDoc, exportSVG, buildExportSVG, loadDoc, curView, placedIds, viewEdges, toggleTheme, doSave, deleteElements };
+window.__c4 = { get doc() { return doc; }, get sel() { return sel; }, get cam() { return cam; }, get curViewId() { return curViewId; }, createElementFromSpec, addRelationship, drillInto, switchView, normalize, newDoc, exportSVG, buildExportSVG, buildExportHTML, loadDoc, curView, placedIds, viewEdges, toggleTheme, doSave, deleteElements };
