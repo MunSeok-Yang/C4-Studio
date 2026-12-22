@@ -221,7 +221,8 @@ function layoutGrid(els, v) {
   const cols = Math.max(1, Math.ceil(Math.sqrt(els.length)));
   els.forEach((e, i) => {
     const col = i % cols, row = Math.floor(i / cols);
-    v.placements[e.id] = { x: 80 + col * 240, y: 80 + row * 170, w: 190, h: 110 };
+    const s = defaultSize(e);
+    v.placements[e.id] = { x: 80 + col * 300, y: 80 + row * 240, w: s.w, h: s.h };
   });
 }
 
@@ -344,7 +345,7 @@ function renderPalette() {
     d.title = '끌어다 놓거나 클릭해서 추가';
     d.addEventListener('dragstart', e => { e.dataTransfer.setData('text/c4', JSON.stringify(spec)); e.dataTransfer.effectAllowed = 'copy'; d.classList.add('drag'); });
     d.addEventListener('dragend', () => d.classList.remove('drag'));
-    d.addEventListener('click', () => { const c = toWorld(VB.w / 2, VB.h / 2); createElementFromSpec(spec, c.x - 95 + (Math.random() * 40 - 20), c.y - 55 + (Math.random() * 40 - 20)); });
+    d.addEventListener('click', () => { const c = toWorld(VB.w / 2, VB.h / 2); createElementFromSpec(spec, c.x + (Math.random() * 40 - 20), c.y + (Math.random() * 40 - 20)); });
     pal.appendChild(d);
   });
   const hints = {
@@ -407,13 +408,36 @@ function selectFromTree(eid) {
   }
 }
 
-/* ---------- colors ---------- */
+/* ---------- colors (official C4 palette — fixed across themes, like the web version) ---------- */
 function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
-function tintColor(e) {
-  if (e.external) return cssVar('--ext');
-  if (e.kind === 'node' || e.kind === 'infra') return cssVar('--depnode');
-  return cssVar('--' + (KIND[e.kind].tint));
+const C4 = {
+  person:    { fill: '#08427B', stroke: '#073763', text: '#ffffff', ext: '#686868' },
+  system:    { fill: '#1168BD', stroke: '#0B4884', text: '#ffffff', ext: '#8A8A8A' },
+  container: { fill: '#438DD5', stroke: '#3C7FC0', text: '#ffffff', ext: '#8A8A8A' },
+  component: { fill: '#85BBF0', stroke: '#5F9BD8', text: '#0a2540', ext: '#CCCCCC' },
+  instance:  { fill: '#438DD5', stroke: '#3C7FC0', text: '#ffffff', ext: '#8A8A8A' }
+};
+const EDGE = '#707070', PINK = '#ff5c8a';
+function palette(e) {
+  const p = C4[e.kind] || C4.container;
+  if (e.external) return { fill: p.ext, stroke: '#6f6f6f', text: e.kind === 'component' ? '#000000' : '#ffffff' };
+  return { fill: p.fill, stroke: p.stroke, text: p.text };
 }
+function tintColor(e) { // small dot in the tree
+  if (e.kind === 'node' || e.kind === 'infra') return '#8a8a8a';
+  return palette(e).fill;
+}
+function typeText(e) {
+  if (e.kind === 'node') return `[Deployment Node${e.tech ? ': ' + e.tech : ''}]`;
+  if (e.kind === 'infra') return `[Infrastructure Node${e.tech ? ': ' + e.tech : ''}]`;
+  if (e.kind === 'instance') { const c = e.ofId && doc.elements[e.ofId]; return `[Container${c && c.tech ? ': ' + c.tech : ''}]`; }
+  if (e.kind === 'container') return `[Container${e.tech ? ': ' + e.tech : ''}]`;
+  if (e.kind === 'component') return `[Component${e.tech ? ': ' + e.tech : ''}]`;
+  if (e.kind === 'system') return `[${e.external ? 'External System' : 'Software System'}]`;
+  if (e.kind === 'person') return `[${e.external ? 'External Person' : 'Person'}]`;
+  return '';
+}
+function clip1(t, maxW, font) { _mc.font = font; t = String(t || ''); if (_mc.measureText(t).width <= maxW) return t; while (t.length && _mc.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…'; }
 
 /* ============================================================
    CANVAS
@@ -474,7 +498,7 @@ function draw() {
   pat.appendChild(E('path', { d: `M ${26 * cam.scale} 0 L 0 0 0 ${26 * cam.scale}`, fill: 'none', stroke: cssVar('--grid'), 'stroke-width': 1 }));
   defs.appendChild(pat);
   const mk = E('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
-  mk.appendChild(E('path', { d: 'M0 0 L10 5 L0 10 z', fill: cssVar('--mute') })); defs.appendChild(mk);
+  mk.appendChild(E('path', { d: 'M0 0 L10 5 L0 10 z', fill: EDGE })); defs.appendChild(mk);
   svg.appendChild(defs);
   svg.appendChild(E('rect', { x: 0, y: 0, width: VB.w, height: VB.h, fill: 'url(#grid)' }));
 
@@ -505,18 +529,23 @@ function drawEdge(layer, ed) {
   const c1 = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, c2 = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
   const p1 = edgePoint(a, c1, c2), p2 = edgePoint(b, c2, c1);
   const selected = selRel && ed.rels.includes(selRel);
-  const line = E('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: selected ? cssVar('--sel') : cssVar('--mute'), 'stroke-width': selected ? 2.5 : 1.6, 'marker-end': 'url(#arrow)' });
-  line.style.cursor = 'pointer';
-  line.addEventListener('mousedown', e => { e.stopPropagation(); selRel = ed.rels[0]; sel.clear(); draw(); renderInspector(); });
+  // transparent hit line for easier clicking
+  const hit = E('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: 'transparent', 'stroke-width': 14 });
+  hit.style.cursor = 'pointer';
+  hit.addEventListener('mousedown', e => { e.stopPropagation(); selRel = ed.rels[0]; sel.clear(); draw(); renderInspector(); });
+  layer.appendChild(hit);
+  const line = E('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: selected ? PINK : EDGE, 'stroke-width': selected ? 2.2 : 1.6, 'marker-end': 'url(#arrow)' });
+  line.style.pointerEvents = 'none';
   layer.appendChild(line);
   const lab = ed.labels.join(', ');
   if (lab) {
     const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
-    const fs = 12; _mc.font = fs + 'px Pretendard';
-    const w = Math.min(_mc.measureText(lab).width + 12, 240);
-    layer.appendChild(E('rect', { x: mx - w / 2, y: my - 11, width: w, height: 20, rx: 5, fill: cssVar('--panel'), stroke: cssVar('--line') }));
-    const txt = E('text', { x: mx, y: my + 3, 'text-anchor': 'middle', 'font-size': fs, fill: cssVar('--mute') }); txt.textContent = lab.length > 34 ? lab.slice(0, 33) + '…' : lab;
-    layer.appendChild(txt);
+    const lines = wrap(lab, 170, '600 12px Pretendard').slice(0, 2);
+    const fs = 12; _mc.font = '600 12px Pretendard';
+    const w = Math.min(Math.max(...lines.map(l => _mc.measureText(l).width)) + 14, 220);
+    const h = lines.length * 15 + 8;
+    layer.appendChild(E('rect', { x: mx - w / 2, y: my - h / 2, width: w, height: h, rx: 6, fill: '#fbfcfe', stroke: '#e3e8ef', 'pointer-events': 'none' }));
+    lines.forEach((ln, i) => { const txt = E('text', { x: mx, y: my - h / 2 + 15 + i * 15, 'text-anchor': 'middle', 'font-size': fs, 'font-weight': 600, fill: '#333', 'pointer-events': 'none' }); txt.textContent = ln; layer.appendChild(txt); });
   }
 }
 function edgePoint(r, from, to) {
@@ -532,31 +561,15 @@ function drawNode(root, id) {
   const e = doc.elements[id]; const p = curView().placements[id]; if (!e || !p) return;
   const g = E('g', { transform: `translate(${p.x},${p.y})`, 'data-id': id });
   g.classList.add('node-rect');
-  const fill = tintColor(e);
-  const dark = ['person', 'system', 'container', 'component', 'instance'].includes(e.kind) || e.external;
-  const inkOnFill = (e.kind === 'node' || e.kind === 'infra') ? cssVar('--ink') : '#ffffff';
-  drawShape(g, e, p, fill);
-  // text
-  const pad = 12; let ty = e.kind === 'person' ? 42 : 22;
   const isDep = e.kind === 'node' || e.kind === 'infra';
-  const nameColor = isDep ? cssVar('--ink') : '#ffffff';
-  const subColor = isDep ? cssVar('--mute') : 'rgba(255,255,255,.85)';
-  // type line
-  let typeLine = KIND[e.kind].label;
-  if (e.kind === 'container' && e.shape && e.shape !== 'box') typeLine = CONTAINER_SHAPES[e.shape];
-  if (e.kind === 'instance' && e.ofId && doc.elements[e.ofId]) typeLine = '인스턴스: ' + (doc.elements[e.ofId].name || '');
-  if (e.tech) typeLine += ': ' + e.tech;
-  if (e.external) typeLine = '외부 · ' + typeLine;
-  const nameFont = '700 14px Pretendard';
-  const nameLines = wrap(e.name || '(이름 없음)', p.w - pad * 2, nameFont);
-  // name
-  nameLines.slice(0, 2).forEach((ln, i) => { const t = E('text', { x: p.w / 2, y: ty + i * 17, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: nameColor }); t.textContent = ln; g.appendChild(t); });
-  ty += Math.min(nameLines.length, 2) * 17 + 2;
-  const tl = E('text', { x: p.w / 2, y: ty, 'text-anchor': 'middle', 'font-size': 10.5, fill: subColor }); tl.textContent = typeLine.length > 40 ? typeLine.slice(0, 39) + '…' : '[' + typeLine + ']'; g.appendChild(tl);
-  ty += 15;
-  if (e.desc) { const dl = wrap(e.desc, p.w - pad * 2, '11px Pretendard'); dl.slice(0, 3).forEach((ln, i) => { const t = E('text', { x: p.w / 2, y: ty + i * 13, 'text-anchor': 'middle', 'font-size': 11, fill: subColor }); t.textContent = ln; g.appendChild(t); }); }
-
-  // selection box + handle
+  const a = drawShape(g, e, p); // returns inner text area {x,y,w,h}
+  if (isDep) {
+    const nm = E('text', { x: 14, y: 24, 'font-size': 15, 'font-weight': 700, fill: '#222' }); nm.textContent = clip1(e.name || '(이름 없음)', p.w - 28, '700 15px Pretendard'); g.appendChild(nm);
+    const tp = E('text', { x: 14, y: 42, 'font-size': 12, fill: '#555' }); tp.textContent = clip1(typeText(e), p.w - 28, '12px Pretendard'); g.appendChild(tp);
+  } else {
+    drawTextBlock(g, e, a);
+  }
+  // selection box + link handle
   if (sel.has(id)) {
     g.appendChild(E('rect', { x: -4, y: -4, width: p.w + 8, height: p.h + 8, rx: 10, class: 'selbox' }));
     if (sel.size === 1) {
@@ -570,31 +583,71 @@ function drawNode(root, id) {
   root.appendChild(g);
 }
 
-function drawShape(g, e, p, fill) {
-  const dep = e.kind === 'node' || e.kind === 'infra';
-  const stroke = dep ? cssVar('--depnode') : 'rgba(0,0,0,.08)';
-  if (e.kind === 'container' && e.shape === 'database') {
-    const rx = p.w / 2, ry = 12;
-    g.appendChild(E('path', { d: `M0 ${ry} a ${rx} ${ry} 0 0 1 ${p.w} 0 L ${p.w} ${p.h - ry} a ${rx} ${ry} 0 0 1 ${-p.w} 0 Z`, fill }));
-    g.appendChild(E('path', { d: `M0 ${ry} a ${rx} ${ry} 0 0 0 ${p.w} 0`, fill: 'none', stroke: 'rgba(255,255,255,.5)' }));
-  } else if (e.kind === 'container' && e.shape === 'queue') {
-    const rx = 14;
-    g.appendChild(E('path', { d: `M${rx} 0 L ${p.w - rx} 0 a ${rx} ${p.h / 2} 0 0 1 0 ${p.h} L ${rx} ${p.h} a ${rx} ${p.h / 2} 0 0 1 0 ${-p.h} Z`, fill }));
-  } else if (e.kind === 'container' && e.shape === 'filesystem') {
-    g.appendChild(E('path', { d: `M0 10 h ${p.w * .42} l 12 12 h ${p.w * .58 - 12} v ${p.h - 22} h ${-p.w} Z`, fill, rx: 8 }));
-  } else if (e.kind === 'person') {
-    g.appendChild(E('circle', { cx: p.w / 2, cy: 12, r: 11, fill }));
-    g.appendChild(E('rect', { x: 0, y: 24, width: p.w, height: p.h - 24, rx: 12, fill }));
-  } else if (dep) {
-    g.appendChild(E('rect', { x: 0, y: 0, width: p.w, height: p.h, rx: 8, fill: cssVar('--panel'), stroke, 'stroke-width': 1.5, 'stroke-dasharray': e.kind === 'node' ? '6 4' : '0' }));
-    // label tab
-    g.appendChild(E('rect', { x: 0, y: 0, width: Math.min(p.w, 120), height: 18, rx: 6, fill: stroke, opacity: .16 }));
-  } else {
-    g.appendChild(E('rect', { x: 0, y: 0, width: p.w, height: p.h, rx: e.kind === 'component' ? 8 : 10, fill }));
-    if (e.kind === 'container' && e.shape === 'mobile') g.appendChild(E('rect', { x: p.w / 2 - 14, y: p.h - 8, width: 28, height: 3, rx: 1.5, fill: 'rgba(255,255,255,.6)' }));
-    if (e.kind === 'container' && e.shape === 'browser') g.appendChild(E('line', { x1: 0, y1: 16, x2: p.w, y2: 16, stroke: 'rgba(255,255,255,.4)' }));
-    if (e.kind === 'component') g.appendChild(E('rect', { x: 6, y: 10, width: 10, height: 7, fill: 'rgba(255,255,255,.55)' }));
+/* centered multi-line text block, matching the web version */
+function drawTextBlock(g, e, a) {
+  const col = palette(e).text;
+  const max = a.w - 16;
+  const name = wrap(e.name || '(이름 없음)', max, '700 16px Pretendard').slice(0, 3);
+  const type = wrap(typeText(e), max, '400 12px Pretendard').slice(0, 2);
+  let desc = e.desc ? wrap(e.desc, max, '400 13px Pretendard') : [];
+  const head = name.length * 20 + 4 + type.length * 16;
+  const room = a.h - 12 - head - (desc.length ? 8 : 0);
+  const fit = Math.max(0, Math.floor(room / 17));
+  if (desc.length > fit) { desc = desc.slice(0, fit); if (fit) desc[fit - 1] = (desc[fit - 1] || '').replace(/.?$/, '…'); }
+  const total = head + (desc.length ? 8 + desc.length * 17 : 0);
+  let y = a.y + (a.h - total) / 2; const cx = a.x + a.w / 2;
+  const T = (t, size, w, op) => { const el = E('text', { x: cx, y: y + size * 0.82, 'font-size': size, 'font-weight': w, fill: col, 'text-anchor': 'middle' }); if (op) el.setAttribute('fill-opacity', op); el.textContent = t; g.appendChild(el); };
+  for (const l of name) { T(l, 16, 700); y += 20; }
+  y += 4; for (const l of type) { T(l, 12, 400, .85); y += 16; }
+  if (desc.length) { y += 8; for (const l of desc) { T(l, 13, 400); y += 17; } }
+}
+
+/* draw the shape; returns the inner rectangle where text should sit */
+function drawShape(g, e, p) {
+  const { fill, stroke } = palette(e);
+  const w = p.w, h = p.h; let a = { x: 0, y: 0, w, h };
+  const R = attrs => g.appendChild(E('rect', attrs));
+  if (e.kind === 'node' || e.kind === 'infra') {
+    R({ x: 0, y: 0, width: w, height: h, rx: e.kind === 'node' ? 10 : 8, fill: '#ffffff', 'fill-opacity': e.kind === 'node' ? .55 : 1, stroke: '#8a8a8a', 'stroke-width': 1.5 });
+    return a;
   }
+  if (e.kind === 'person') {
+    const r = Math.min(w, h) * .17, bt = r * 1.5, bh = h - r * 1.5;
+    R({ x: 0, y: bt, width: w, height: bh, rx: Math.min(30, bh / 3), fill, stroke });
+    g.appendChild(E('circle', { cx: w / 2, cy: r, r, fill, stroke }));
+    a = { x: 0, y: bt + r * .5, w, h: bh - r * .5 };
+  } else if (e.kind === 'container' && e.shape === 'database') {
+    const ry = Math.min(14, h * .12);
+    g.appendChild(E('path', { d: `M0,${ry} A${w / 2},${ry} 0 0 1 ${w},${ry} L${w},${h - ry} A${w / 2},${ry} 0 0 1 0,${h - ry} Z`, fill, stroke }));
+    g.appendChild(E('path', { d: `M0,${ry} A${w / 2},${ry} 0 0 0 ${w},${ry}`, fill: 'none', stroke }));
+    a = { x: 0, y: ry * 2, w, h: h - ry * 3 };
+  } else if (e.kind === 'container' && e.shape === 'queue') {
+    const rx = Math.min(16, w * .08);
+    g.appendChild(E('path', { d: `M${rx},0 L${w - rx},0 A${rx},${h / 2} 0 0 1 ${w - rx},${h} L${rx},${h} A${rx},${h / 2} 0 0 1 ${rx},0 Z`, fill, stroke }));
+    g.appendChild(E('path', { d: `M${w - rx},0 A${rx},${h / 2} 0 0 0 ${w - rx},${h}`, fill: 'none', stroke }));
+    a = { x: rx, y: 0, w: w - rx * 3, h };
+  } else if (e.kind === 'container' && e.shape === 'browser') {
+    const bar = Math.min(26, h * .2), c = bar / 2;
+    R({ x: 0, y: 0, width: w, height: h, rx: 8, fill, stroke });
+    g.appendChild(E('path', { d: `M0,${bar} L${w},${bar}`, stroke: '#fff', 'stroke-opacity': .6 }));
+    [0, 1, 2].forEach(i => g.appendChild(E('circle', { cx: 12 + i * 12, cy: c, r: 3.5, fill: '#fff', 'fill-opacity': .85 })));
+    R({ x: 52, y: c - 6, width: Math.max(0, w - 64), height: 12, rx: 6, fill: '#fff', 'fill-opacity': .3 });
+    a = { x: 0, y: bar, w, h: h - bar };
+  } else if (e.kind === 'container' && e.shape === 'mobile') {
+    const t = Math.min(30, h * .12), bt = Math.min(36, h * .14);
+    R({ x: 0, y: 0, width: w, height: h, rx: Math.min(22, w * .14), fill, stroke });
+    R({ x: w / 2 - 18, y: t / 2 - 2.5, width: 36, height: 5, rx: 2.5, fill: '#fff', 'fill-opacity': .7 });
+    g.appendChild(E('path', { d: `M8,${t} L${w - 8},${t} M8,${h - bt} L${w - 8},${h - bt}`, stroke: '#fff', 'stroke-opacity': .5 }));
+    g.appendChild(E('circle', { cx: w / 2, cy: h - bt / 2, r: Math.min(9, bt * .28), fill: 'none', stroke: '#fff', 'stroke-opacity': .75, 'stroke-width': 1.5 }));
+    a = { x: 4, y: t, w: w - 8, h: h - t - bt };
+  } else if (e.kind === 'container' && e.shape === 'filesystem') {
+    const th = Math.min(16, h * .12), tw_ = Math.min(w * .42, 110);
+    g.appendChild(E('path', { d: `M0,${th} L0,${h - 6} Q0,${h} 6,${h} L${w - 6},${h} Q${w},${h} ${w},${h - 6} L${w},${th + 6} Q${w},${th} ${w - 6},${th} L${tw_ + 12},${th} L${tw_},0 L6,0 Q0,0 0,6 Z`, fill, stroke }));
+    a = { x: 0, y: th, w, h: h - th };
+  } else {
+    R({ x: 0, y: 0, width: w, height: h, rx: 8, fill, stroke });
+  }
+  return a;
 }
 
 /* ============================================================
@@ -608,7 +661,7 @@ stage.addEventListener('drop', e => {
   const spec = JSON.parse(raw);
   const r = stage.getBoundingClientRect();
   const w = toWorld(e.clientX - r.left, e.clientY - r.top);
-  createElementFromSpec(spec, w.x - 95, w.y - 55);
+  createElementFromSpec(spec, w.x, w.y);
 });
 
 function createElementFromSpec(spec, x, y) {
@@ -626,17 +679,21 @@ function createElementFromSpec(spec, x, y) {
   if (spec.kind === 'instance') { const conts = Object.values(doc.elements).filter(x => x.kind === 'container'); e.ofId = conts[0] ? conts[0].id : null; e.name = e.ofId ? doc.elements[e.ofId].name : '컨테이너 인스턴스'; }
   doc.elements[e.id] = e;
   const size = defaultSize(e);
-  v.placements[e.id] = { x: Math.round(x), y: Math.round(y), w: size.w, h: size.h };
+  // x,y is the desired center point
+  v.placements[e.id] = { x: Math.round(x - size.w / 2), y: Math.round(y - size.h / 2), w: size.w, h: size.h };
   sel = new Set([e.id]); selRel = null;
   commit();
   afterStructuralChange();
 }
 function defaultName(kind) { return ({ person: '사용자', system: '소프트웨어 시스템', container: '컨테이너', component: '컴포넌트', node: '배포 노드', infra: '인프라', instance: '컨테이너 인스턴스' })[kind] || '요소'; }
 function defaultSize(e) {
-  if (e.kind === 'person') return { w: 160, h: 104 };
-  if (e.kind === 'node' || e.kind === 'infra') return { w: 260, h: 170 };
-  if (e.kind === 'instance') return { w: 170, h: 96 };
-  return { w: 190, h: 112 };
+  if (e.kind === 'person') return { w: 200, h: 180 };
+  if (e.kind === 'container' && e.shape === 'mobile') return { w: 180, h: 240 };
+  if (e.kind === 'container' && e.shape === 'browser') return { w: 240, h: 160 };
+  if (e.kind === 'node' || e.kind === 'infra') return { w: 280, h: 180 };
+  if (e.kind === 'instance') return { w: 200, h: 120 };
+  if (e.kind === 'component') return { w: 220, h: 140 };
+  return { w: 230, h: 150 };
 }
 
 /* node drag / selection */
@@ -682,7 +739,7 @@ function onLinkMove(ev) {
   const r = stage.getBoundingClientRect();
   const w = toWorld(ev.clientX - r.left, ev.clientY - r.top);
   const c = center(linking.from);
-  if (!linking.line) { linking.line = E('line', { stroke: cssVar('--sel'), 'stroke-width': 2, 'stroke-dasharray': '5 4', 'marker-end': 'url(#arrow)' }); svg.querySelector('g').appendChild(linking.line); }
+  if (!linking.line) { linking.line = E('line', { stroke: PINK, 'stroke-width': 2, 'stroke-dasharray': '5 4', 'marker-end': 'url(#arrow)' }); svg.querySelector('g').appendChild(linking.line); }
   linking.line.setAttribute('x1', c.x); linking.line.setAttribute('y1', c.y);
   linking.line.setAttribute('x2', w.x); linking.line.setAttribute('y2', w.y);
 }
