@@ -84,8 +84,9 @@ function buildMenu() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1400, height: 900, minWidth: 900, minHeight: 600,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a1626' : '#f4f8fc',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#16171b' : '#f3f4f5', // SEED layer colors
     title: 'C4 Studio',
+    icon: path.join(__dirname, 'assets', 'icon.png'), // window/taskbar icon (also when running with npm start)
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

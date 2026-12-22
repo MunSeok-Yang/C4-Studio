@@ -75,11 +75,7 @@ input,textarea,select{font-family:inherit;color:inherit}
   font-weight:var(--seed-font-weight-bold);font-size:var(--seed-font-size-t5-static);
   letter-spacing:-.02em;white-space:nowrap;margin-right:var(--seed-dimension-x4)
 }
-.brand-mark{
-  width:28px;height:28px;border-radius:var(--seed-radius-r2);
-  background:var(--brand);color:var(--on-brand);
-  display:grid;place-items:center;font-size:13px;font-weight:var(--seed-font-weight-bold);letter-spacing:-.04em
-}
+.brand-mark{width:28px;height:28px;flex:none}
 .brand b{font-weight:var(--seed-font-weight-bold);color:var(--brand-fg)}
 
 /* 설계 | 배포 — SEED segmented control */
