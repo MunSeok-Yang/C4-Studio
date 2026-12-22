@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'">
+<title>C4 Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="brand">C4&nbsp;<b>스튜디오</b></div>
+    <div class="crumbs" id="crumbs"></div>
+    <div class="spacer"></div>
+    <button class="tbtn icon" id="btnTheme" title="테마 전환 (Ctrl/Cmd+J)">🌓</button>
+    <button class="tbtn" id="btnExport">내보내기 ▾</button>
+    <button class="tbtn" id="btnOpen">열기</button>
+    <button class="tbtn prim" id="btnSave">저장</button>
+  </div>
+
+  <div class="main" id="main">
+    <!-- left: palette + model tree -->
+    <aside class="side">
+      <h3 id="palTitle">요소 추가</h3>
+      <div class="palette" id="palette"></div>
+      <p class="pHint" id="palHint"></p>
+      <div class="treeSearch"><input id="treeSearch" placeholder="요소·관계 검색"></div>
+      <div class="tree" id="tree"></div>
+    </aside>
+
+    <!-- center: canvas -->
+    <section class="stage" id="stage">
+      <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="emptyhint" id="emptyHint" hidden><div></div></div>
+      <div class="zoomwrap">
+        <button id="zOut" title="축소">−</button>
+        <button class="zval" id="zVal" title="화면 맞춤">100%</button>
+        <button id="zIn" title="확대">+</button>
+      </div>
+    </section>
+
+    <!-- right: inspector -->
+    <aside class="insp-panel" id="insp"></aside>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div class="ov" id="modal" hidden><div class="modal" id="modalBox"></div></div>
+
+<script src="app.js"></script>
+</body>
+</html>

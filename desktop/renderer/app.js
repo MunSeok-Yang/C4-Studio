@@ -1,0 +1,1036 @@
+'use strict';
+/* ============================================================
+   C4 Studio (desktop) — model-based C4 editor, local files
+   ============================================================ */
+
+/* ---------- tiny helpers ---------- */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const uid = p => p + Math.random().toString(36).slice(2, 9);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SVGNS = 'http://www.w3.org/2000/svg';
+function E(tag, attrs, kids) {
+  const n = document.createElementNS(SVGNS, tag);
+  if (attrs) for (const k in attrs) if (attrs[k] != null) n.setAttribute(k, attrs[k]);
+  if (kids) (Array.isArray(kids) ? kids : [kids]).forEach(c => c != null && n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
+  return n;
+}
+let _toastN = 0;
+function toast(msg) {
+  const box = $('#toast'); const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  box.appendChild(t); requestAnimationFrame(() => t.classList.add('on'));
+  const id = ++_toastN;
+  setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 250); }, 2600);
+  return id;
+}
+
+/* measure text width for wrapping */
+const _mc = document.createElement('canvas').getContext('2d');
+function wrap(text, maxW, font) {
+  _mc.font = font;
+  const out = []; let line = '';
+  const words = String(text || '').split(/(\s+)/);
+  for (const w of words) {
+    const test = line + w;
+    if (_mc.measureText(test).width > maxW && line) { out.push(line.trimEnd()); line = w.trimStart(); }
+    else line = test;
+  }
+  if (line.trim()) out.push(line.trimEnd());
+  // hard-break very long tokens
+  const fin = [];
+  for (let ln of out) {
+    while (_mc.measureText(ln).width > maxW && ln.length > 1) {
+      let i = ln.length;
+      while (i > 1 && _mc.measureText(ln.slice(0, i)).width > maxW) i--;
+      fin.push(ln.slice(0, i)); ln = ln.slice(i);
+    }
+    fin.push(ln);
+  }
+  return fin.length ? fin : [''];
+}
+
+/* ---------- file API (Electron or browser fallback) ---------- */
+const isElectron = !!(window.c4api && window.c4api.isElectron);
+const FileAPI = isElectron ? window.c4api : {
+  isElectron: false,
+  openProject() {
+    return new Promise(res => {
+      const i = document.createElement('input'); i.type = 'file'; i.accept = '.c4json,application/json';
+      i.onchange = () => { const f = i.files[0]; if (!f) return res({ canceled: true }); const r = new FileReader(); r.onload = () => res({ canceled: false, path: f.name, text: r.result }); r.readAsText(f); };
+      i.click();
+    });
+  },
+  saveProject(args) {
+    const blob = new Blob([args.text], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = (args.suggestedName || 'project') + '.c4json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return Promise.resolve({ canceled: false, path: a.download });
+  },
+  exportFile(args) {
+    let href;
+    if (args.kind === 'png') href = 'data:image/png;base64,' + args.base64;
+    else href = URL.createObjectURL(new Blob([args.text], { type: 'image/svg+xml' }));
+    const a = document.createElement('a'); a.href = href; a.download = args.defaultName || 'diagram'; a.click();
+    if (args.kind !== 'png') setTimeout(() => URL.revokeObjectURL(href), 1000);
+    return Promise.resolve({ canceled: false });
+  },
+  setTitle() {}, recentList() { return Promise.resolve([]); },
+  onMenu() {}, forceClose() {}, confirmDiscard() {}, onDiscardResult() {}
+};
+
+/* ============================================================
+   MODEL
+   ============================================================ */
+// element kinds
+const KIND = {
+  person:    { lvl: 'ctx', label: '사람',            tint: 'person' },
+  system:    { lvl: 'ctx', label: '소프트웨어 시스템', tint: 'node' },
+  container: { lvl: 'cnt', label: '컨테이너',         tint: 'container' },
+  component: { lvl: 'cmp', label: '컴포넌트',         tint: 'component' },
+  node:      { lvl: 'dep', label: '배포 노드',        tint: 'depnode' },
+  infra:     { lvl: 'dep', label: '인프라 노드',      tint: 'depnode' },
+  instance:  { lvl: 'dep', label: '컨테이너 인스턴스', tint: 'container' }
+};
+const CONTAINER_SHAPES = {
+  box: '컨테이너', database: '데이터베이스', filesystem: '파일시스템',
+  mobile: '모바일 앱', browser: '웹 브라우저', queue: '큐/버스'
+};
+const VIEW_LABEL = { context: '시스템 컨텍스트', container: '컨테이너', component: '컴포넌트', deployment: '배포' };
+
+function newDoc(name) {
+  const d = { format: 'c4studio.desktop', version: 1, name: name || '새 프로젝트', elements: {}, rels: {}, views: {}, meta: { created: Date.now(), updated: Date.now() } };
+  const v = { id: uid('v'), type: 'context', scopeId: null, name: '시스템 컨텍스트', placements: {}, order: 0, camera: null };
+  d.views[v.id] = v;
+  return d;
+}
+
+/* normalize an opened doc defensively */
+function normalize(raw) {
+  const d = newDoc(raw && raw.name);
+  d.elements = {}; d.rels = {}; d.views = {};
+  if (!raw || typeof raw !== 'object') return d;
+  d.name = typeof raw.name === 'string' && raw.name ? raw.name : '새 프로젝트';
+  d.meta = Object.assign({ created: Date.now(), updated: Date.now() }, raw.meta || {});
+  const E_ = raw.elements || {};
+  for (const id in E_) {
+    const e = E_[id] || {};
+    if (!KIND[e.kind]) continue;
+    const idOk = /^[A-Za-z0-9_-]{1,40}$/.test(id) ? id : uid('e');
+    d.elements[idOk] = {
+      id: idOk, kind: e.kind,
+      shape: (e.kind === 'container' && CONTAINER_SHAPES[e.shape]) ? e.shape : (e.kind === 'container' ? 'box' : null),
+      name: typeof e.name === 'string' ? e.name.slice(0, 200) : '',
+      desc: typeof e.desc === 'string' ? e.desc.slice(0, 600) : '',
+      tech: typeof e.tech === 'string' ? e.tech.slice(0, 120) : '',
+      external: !!e.external,
+      parentId: typeof e.parentId === 'string' ? e.parentId : null,
+      ofId: typeof e.ofId === 'string' ? e.ofId : null // for instance -> container
+    };
+  }
+  // drop dangling parents
+  for (const id in d.elements) { const p = d.elements[id].parentId; if (p && !d.elements[p]) d.elements[id].parentId = null; }
+  const R_ = raw.rels || {};
+  for (const id in R_) {
+    const r = R_[id] || {};
+    if (!d.elements[r.source] || !d.elements[r.target]) continue;
+    const idOk = /^[A-Za-z0-9_-]{1,40}$/.test(id) ? id : uid('r');
+    d.rels[idOk] = { id: idOk, source: r.source, target: r.target, label: typeof r.label === 'string' ? r.label.slice(0, 200) : '', tech: typeof r.tech === 'string' ? r.tech.slice(0, 120) : '', desc: typeof r.desc === 'string' ? r.desc.slice(0, 400) : '' };
+  }
+  const V_ = raw.views || {};
+  let order = 0;
+  for (const id in V_) {
+    const v = V_[id] || {};
+    if (!['context', 'container', 'component', 'deployment'].includes(v.type)) continue;
+    const idOk = /^[A-Za-z0-9_-]{1,40}$/.test(id) ? id : uid('v');
+    const pl = {};
+    const P = v.placements || {};
+    for (const eid in P) {
+      if (!d.elements[eid]) continue;
+      const p = P[eid] || {};
+      pl[eid] = { x: +p.x || 0, y: +p.y || 0, w: clamp(+p.w || 190, 60, 900), h: clamp(+p.h || 110, 40, 700) };
+    }
+    d.views[idOk] = { id: idOk, type: v.type, scopeId: (typeof v.scopeId === 'string' && d.elements[v.scopeId]) ? v.scopeId : null, name: typeof v.name === 'string' ? v.name : VIEW_LABEL[v.type], placements: pl, order: order++, camera: v.camera && typeof v.camera === 'object' ? { x: +v.camera.x || 0, y: +v.camera.y || 0, scale: clamp(+v.camera.scale || 1, .2, 3) } : null };
+  }
+  // ensure a landscape context view exists
+  if (!Object.values(d.views).some(v => v.type === 'context' && v.scopeId == null)) {
+    const v = { id: uid('v'), type: 'context', scopeId: null, name: '시스템 컨텍스트', placements: {}, order: -1, camera: null };
+    d.views[v.id] = v;
+  }
+  return d;
+}
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let doc = newDoc();
+let curViewId = Object.keys(doc.views)[0];
+let filePath = null;      // disk path (electron) or null
+let dirty = false;
+let sel = new Set();      // selected element ids in current view
+let selRel = null;        // selected relationship id
+let cam = { x: 0, y: 0, scale: 1 };
+let theme = localStorage.getItem('c4.theme') || 'light';
+
+/* history */
+let past = [], future = [];
+function snapshot() { return JSON.stringify(doc); }
+let _lastSnap = snapshot();
+function commit(groupKey) {
+  // push previous state; group consecutive same-key edits (e.g. dragging)
+  if (groupKey && commit._k === groupKey && past.length) { /* keep baseline */ }
+  else past.push(_lastSnap);
+  if (past.length > 100) past.shift();
+  commit._k = groupKey || null;
+  future = [];
+  _lastSnap = snapshot();
+  setDirty(true);
+  doc.meta.updated = Date.now();
+}
+function undo() { if (!past.length) return; future.push(snapshot()); const s = past.pop(); doc = JSON.parse(s); _lastSnap = s; commit._k = null; afterStructuralChange(); setDirty(true); }
+function redo() { if (!future.length) return; past.push(snapshot()); const s = future.pop(); doc = JSON.parse(s); _lastSnap = s; commit._k = null; afterStructuralChange(); setDirty(true); }
+
+function setDirty(d) {
+  dirty = d;
+  const star = d ? '● ' : '';
+  const base = (filePath ? filePath.split(/[\\/]/).pop() : doc.name) || 'C4 Studio';
+  FileAPI.setTitle(star + base + ' — C4 Studio');
+  const sb = $('#btnSave'); if (sb) sb.textContent = d ? '저장 ●' : '저장';
+}
+
+/* ============================================================
+   VIEW HELPERS
+   ============================================================ */
+function curView() { return doc.views[curViewId]; }
+function landscapeView() { return Object.values(doc.views).find(v => v.type === 'context' && v.scopeId == null); }
+function childViewFor(type, scopeId) { return Object.values(doc.views).find(v => v.type === type && v.scopeId === scopeId); }
+function childrenOf(pid) { return Object.values(doc.elements).filter(e => e.parentId === pid); }
+
+function ensureChildView(type, scopeId, autoPlaceKind) {
+  let v = childViewFor(type, scopeId);
+  if (v) return v;
+  v = { id: uid('v'), type, scopeId, name: (doc.elements[scopeId] ? doc.elements[scopeId].name + ' · ' : '') + VIEW_LABEL[type], placements: {}, order: Object.keys(doc.views).length, camera: null };
+  // auto-place existing children
+  const kids = childrenOf(scopeId).filter(e => e.kind === autoPlaceKind);
+  layoutGrid(kids, v);
+  doc.views[v.id] = v;
+  return v;
+}
+function layoutGrid(els, v) {
+  const cols = Math.max(1, Math.ceil(Math.sqrt(els.length)));
+  els.forEach((e, i) => {
+    const col = i % cols, row = Math.floor(i / cols);
+    v.placements[e.id] = { x: 80 + col * 240, y: 80 + row * 170, w: 190, h: 110 };
+  });
+}
+
+function switchView(id, keepSelection) {
+  if (!doc.views[id]) return;
+  // save camera of old
+  if (doc.views[curViewId]) doc.views[curViewId].camera = { x: cam.x, y: cam.y, scale: cam.scale };
+  curViewId = id;
+  const v = curView();
+  if (v.camera) cam = { x: v.camera.x, y: v.camera.y, scale: v.camera.scale };
+  else { cam = { x: 0, y: 0, scale: 1 }; fitView(); }
+  if (!keepSelection) { sel.clear(); selRel = null; }
+  afterStructuralChange();
+}
+
+/* breadcrumb path for current view */
+function crumbPath() {
+  const v = curView();
+  if (v.type === 'deployment') return [{ label: '배포: ' + v.name, viewId: v.id, cur: true }];
+  const path = [];
+  const land = landscapeView();
+  path.push({ label: '시스템 컨텍스트', viewId: land.id, cur: v.type === 'context' });
+  if (v.type === 'container' || v.type === 'component') {
+    // find system scope
+    let sysId = v.type === 'container' ? v.scopeId : (doc.elements[v.scopeId] ? doc.elements[v.scopeId].parentId : null);
+    if (sysId && doc.elements[sysId]) {
+      const cv = childViewFor('container', sysId);
+      path.push({ label: doc.elements[sysId].name || '시스템', viewId: cv ? cv.id : null, cur: v.type === 'container', makeType: 'container', scopeId: sysId });
+    }
+  }
+  if (v.type === 'component') {
+    const contId = v.scopeId;
+    if (contId && doc.elements[contId]) path.push({ label: doc.elements[contId].name || '컨테이너', viewId: v.id, cur: true });
+  }
+  return path;
+}
+
+/* ============================================================
+   RENDER — breadcrumb, palette, tree, inspector, canvas
+   ============================================================ */
+function afterStructuralChange() {
+  renderCrumbs(); renderPalette(); renderTree(); renderInspector(); draw();
+}
+
+function renderCrumbs() {
+  const c = $('#crumbs'); c.innerHTML = '';
+  crumbPath().forEach((p, i) => {
+    if (i) { const a = document.createElement('span'); a.className = 'crumb-arrow'; a.textContent = '›'; c.appendChild(a); }
+    const b = document.createElement('button'); b.className = 'crumb' + (p.cur ? ' cur' : ''); b.textContent = p.label;
+    b.onclick = () => {
+      if (p.cur) return;
+      if (p.viewId) switchView(p.viewId);
+      else if (p.makeType) switchView(ensureChildView(p.makeType, p.scopeId, p.makeType === 'container' ? 'container' : 'component').id);
+    };
+    c.appendChild(b);
+  });
+  // view switcher
+  const sw = document.createElement('button'); sw.className = 'crumb'; sw.textContent = '뷰 ▾'; sw.title = '모든 뷰';
+  sw.onclick = (ev) => openViewMenu(ev.currentTarget);
+  c.appendChild(sw);
+}
+
+function openViewMenu(anchor) {
+  const items = [];
+  const land = landscapeView();
+  items.push({ label: '◆ 시스템 컨텍스트', id: land.id });
+  Object.values(doc.views).filter(v => v.type === 'container').forEach(v => items.push({ label: '  ▸ ' + v.name, id: v.id }));
+  Object.values(doc.views).filter(v => v.type === 'component').forEach(v => items.push({ label: '    • ' + v.name, id: v.id }));
+  const deps = Object.values(doc.views).filter(v => v.type === 'deployment');
+  items.push({ sep: true });
+  deps.forEach(v => items.push({ label: '🖥 ' + v.name, id: v.id }));
+  items.push({ label: '＋ 새 배포 뷰', act: 'new-dep' });
+  simpleMenu(anchor, items, (it) => { if (it.act === 'new-dep') newDeploymentView(); else if (it.id) switchView(it.id); });
+}
+
+function newDeploymentView() {
+  modalPrompt('새 배포 뷰', '뷰 이름', '배포', (name) => {
+    const v = { id: uid('v'), type: 'deployment', scopeId: null, name: name || '배포', placements: {}, order: Object.keys(doc.views).length, camera: null };
+    doc.views[v.id] = v; commit(); switchView(v.id); toast('배포 뷰를 만들었어요.');
+    return true;
+  });
+}
+
+/* lightweight popup menu */
+function simpleMenu(anchor, items, onPick) {
+  closeMenus();
+  const m = document.createElement('div'); m.className = 'ov'; m.style.background = 'transparent'; m.dataset.menu = '1';
+  const box = document.createElement('div');
+  const r = anchor.getBoundingClientRect();
+  box.style.cssText = `position:fixed;left:${Math.min(r.left, innerWidth - 240)}px;top:${r.bottom + 4}px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px;min-width:200px;max-height:70vh;overflow:auto;z-index:70`;
+  items.forEach(it => {
+    if (it.sep) { const s = document.createElement('div'); s.style.cssText = 'height:1px;background:var(--line);margin:5px 0'; box.appendChild(s); return; }
+    const b = document.createElement('button'); b.textContent = it.label;
+    b.style.cssText = 'display:block;width:100%;text-align:left;border:none;background:transparent;padding:7px 10px;border-radius:7px;font-size:13px;white-space:pre';
+    b.onmouseenter = () => b.style.background = 'var(--hover)'; b.onmouseleave = () => b.style.background = 'transparent';
+    b.onclick = () => { closeMenus(); onPick(it); };
+    box.appendChild(b);
+  });
+  m.appendChild(box); m.onclick = (e) => { if (e.target === m) closeMenus(); };
+  document.body.appendChild(m);
+}
+function closeMenus() { $$('[data-menu]').forEach(m => m.remove()); }
+
+/* ---------- palette ---------- */
+function paletteFor(type) {
+  if (type === 'context') return [{ kind: 'person' }, { kind: 'system' }, { kind: 'system', external: true, label: '외부 시스템' }];
+  if (type === 'container') return Object.keys(CONTAINER_SHAPES).map(sh => ({ kind: 'container', shape: sh, label: CONTAINER_SHAPES[sh] })).concat([{ kind: 'person', external: true, label: '사람' }, { kind: 'system', external: true, label: '외부 시스템' }]);
+  if (type === 'component') return [{ kind: 'component' }, { kind: 'container', shape: 'box', label: '컨테이너' }, { kind: 'system', external: true, label: '외부 시스템' }];
+  if (type === 'deployment') return [{ kind: 'node' }, { kind: 'infra' }, { kind: 'instance' }];
+  return [];
+}
+function renderPalette() {
+  const v = curView(); const pal = $('#palette'); pal.innerHTML = '';
+  $('#palTitle').textContent = VIEW_LABEL[v.type] + ' 뷰 · 요소 추가';
+  paletteFor(v.type).forEach(spec => {
+    const d = document.createElement('div'); d.className = 'pItem'; d.draggable = true;
+    const lab = spec.label || KIND[spec.kind].label;
+    const ic = document.createElementNS(SVGNS, 'svg'); ic.setAttribute('viewBox', '0 0 24 24'); ic.appendChild(paletteIcon(spec));
+    d.appendChild(ic); d.appendChild(Object.assign(document.createElement('span'), { textContent: lab }));
+    d.title = '끌어다 놓거나 클릭해서 추가';
+    d.addEventListener('dragstart', e => { e.dataTransfer.setData('text/c4', JSON.stringify(spec)); e.dataTransfer.effectAllowed = 'copy'; d.classList.add('drag'); });
+    d.addEventListener('dragend', () => d.classList.remove('drag'));
+    d.addEventListener('click', () => { const c = toWorld(VB.w / 2, VB.h / 2); createElementFromSpec(spec, c.x - 95 + (Math.random() * 40 - 20), c.y - 55 + (Math.random() * 40 - 20)); });
+    pal.appendChild(d);
+  });
+  const hints = {
+    context: '사람과 소프트웨어 시스템을 놓으세요. 시스템을 더블클릭하면 그 내부(컨테이너)로 들어갑니다.',
+    container: '이 시스템을 이루는 컨테이너를 놓으세요. 컨테이너를 더블클릭하면 컴포넌트로 들어갑니다.',
+    component: '이 컨테이너 안의 컴포넌트를 놓으세요.',
+    deployment: '배포 노드를 놓고, 그 위에 컨테이너 인스턴스를 올리세요. 컨테이너 사이 관계가 인스턴스 사이에 자동으로 그려집니다.'
+  };
+  $('#palHint').textContent = hints[v.type] || '';
+}
+function paletteIcon(spec) {
+  const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('fill', 'none'); g.setAttribute('stroke', 'currentColor'); g.setAttribute('stroke-width', '1.7');
+  const add = (t, a) => g.appendChild(E(t, a));
+  if (spec.kind === 'person') { add('circle', { cx: 12, cy: 7, r: 3.2 }); add('path', { d: 'M5.5 19c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6' }); }
+  else if (spec.shape === 'database') { add('ellipse', { cx: 12, cy: 6, rx: 7, ry: 2.6 }); add('path', { d: 'M5 6v12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6' }); }
+  else if (spec.shape === 'filesystem') { add('path', { d: 'M3 7h6l2 2h10v10H3z' }); }
+  else if (spec.shape === 'mobile') { add('rect', { x: 7, y: 3, width: 10, height: 18, rx: 2 }); add('line', { x1: 10, y1: 18, x2: 14, y2: 18 }); }
+  else if (spec.shape === 'browser') { add('rect', { x: 3, y: 5, width: 18, height: 14, rx: 2 }); add('line', { x1: 3, y1: 9, x2: 21, y2: 9 }); add('circle', { cx: 6, cy: 7, r: .6 }); }
+  else if (spec.shape === 'queue') { add('path', { d: 'M4 8c0-1.4 3.6-2 8-2s8 .6 8 2v8c0 1.4-3.6 2-8 2s-8-.6-8-2z' }); add('path', { d: 'M4 8c0 1.4 3.6 2 8 2s8-.6 8-2' }); }
+  else if (spec.kind === 'node') { add('rect', { x: 3, y: 4, width: 18, height: 16, rx: 2, 'stroke-dasharray': '3 2' }); }
+  else if (spec.kind === 'infra') { add('rect', { x: 4, y: 7, width: 16, height: 11, rx: 2 }); add('line', { x1: 8, y1: 11, x2: 16, y2: 11 }); }
+  else if (spec.kind === 'instance') { add('rect', { x: 4, y: 5, width: 16, height: 14, rx: 2 }); add('line', { x1: 4, y1: 9, x2: 20, y2: 9 }); }
+  else { add('rect', { x: 3.5, y: 5, width: 17, height: 14, rx: 2 }); if (spec.kind === 'component') add('line', { x1: 3.5, y1: 9, x2: 7, y2: 9 }); }
+  return g;
+}
+
+/* ---------- element tree ---------- */
+function viewsUsing(eid) { return Object.values(doc.views).filter(v => v.placements[eid]).length; }
+function renderTree() {
+  const t = $('#tree'); t.innerHTML = '';
+  const q = ($('#treeSearch').value || '').trim().toLowerCase();
+  const match = e => !q || (e.name || '').toLowerCase().includes(q) || (e.tech || '').toLowerCase().includes(q) || (e.desc || '').toLowerCase().includes(q);
+  const systems = Object.values(doc.elements).filter(e => e.kind === 'system');
+  const people = Object.values(doc.elements).filter(e => e.kind === 'person');
+  const deploy = Object.values(doc.elements).filter(e => ['node', 'infra', 'instance'].includes(e.kind));
+
+  const group = (title) => { const g = document.createElement('div'); g.className = 'tgroup'; g.textContent = title; t.appendChild(g); };
+  const row = (e, depth) => {
+    if (!match(e) && !childrenOf(e.id).some(match)) return;
+    const d = document.createElement('div'); d.className = 'tnode' + (sel.has(e.id) ? ' sel' : '');
+    d.style.paddingLeft = (12 + depth * 14) + 'px';
+    const dot = document.createElement('span'); dot.className = 'tdot'; dot.style.background = tintColor(e); d.appendChild(dot);
+    const nm = document.createElement('span'); nm.className = 'tname'; nm.textContent = e.name || '(이름 없음)'; d.appendChild(nm);
+    const used = viewsUsing(e.id); const badge = document.createElement('span'); badge.className = 'tbadge'; badge.textContent = used ? ('뷰 ' + used) : '미사용'; d.appendChild(badge);
+    d.onclick = () => selectFromTree(e.id);
+    d.ondblclick = () => drillInto(e.id);
+    t.appendChild(d);
+  };
+  if (systems.length) { group('소프트웨어 시스템'); systems.forEach(s => { row(s, 0); childrenOf(s.id).forEach(c => { row(c, 1); childrenOf(c.id).forEach(cc => row(cc, 2)); }); }); }
+  if (people.length) { group('사람'); people.forEach(p => row(p, 0)); }
+  if (deploy.length) { group('배포'); deploy.forEach(p => row(p, 0)); }
+  if (!systems.length && !people.length && !deploy.length) { const e = document.createElement('div'); e.className = 'tempty'; e.textContent = '아직 요소가 없어요. 왼쪽 위에서 요소를 캔버스로 끌어다 놓으세요.'; t.appendChild(e); }
+}
+function selectFromTree(eid) {
+  // if element is placed in current view, select it; else offer to add
+  const v = curView();
+  if (v.placements[eid]) { sel = new Set([eid]); selRel = null; draw(); renderInspector(); renderTree(); }
+  else {
+    sel = new Set([eid]); selRel = null; renderInspector(); renderTree();
+  }
+}
+
+/* ---------- colors ---------- */
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function tintColor(e) {
+  if (e.external) return cssVar('--ext');
+  if (e.kind === 'node' || e.kind === 'infra') return cssVar('--depnode');
+  return cssVar('--' + (KIND[e.kind].tint));
+}
+
+/* ============================================================
+   CANVAS
+   ============================================================ */
+const svg = $('#svg'); const stage = $('#stage');
+let VB = { w: 1200, h: 800 };
+function resize() { const r = stage.getBoundingClientRect(); VB.w = r.width; VB.h = r.height; svg.setAttribute('viewBox', `0 0 ${VB.w} ${VB.h}`); draw(); }
+function toWorld(px, py) { return { x: (px - cam.x) / cam.scale, y: (py - cam.y) / cam.scale }; }
+
+/* which element ids are shown in current view */
+function placedIds() { return Object.keys(curView().placements).filter(id => doc.elements[id]); }
+
+/* elevate an element to the nearest ancestor that is placed in the view */
+function elevate(eid, placedSet) {
+  let cur = eid, guard = 0;
+  while (cur && guard++ < 50) {
+    if (placedSet.has(cur)) return cur;
+    const e = doc.elements[cur]; cur = e ? e.parentId : null;
+  }
+  return null;
+}
+
+/* compute edges to draw for current view (with elevation) */
+function viewEdges() {
+  const v = curView();
+  const placed = new Set(placedIds());
+  const agg = new Map(); // "a|b" -> {from,to,labels:Set,rels:[]}
+  if (v.type === 'deployment') {
+    // map container relationships onto placed instances
+    const instByContainer = {};
+    placed.forEach(id => { const e = doc.elements[id]; if (e && e.kind === 'instance' && e.ofId) (instByContainer[e.ofId] = instByContainer[e.ofId] || []).push(id); });
+    for (const rid in doc.rels) {
+      const r = doc.rels[rid];
+      const a = instByContainer[r.source], b = instByContainer[r.target];
+      if (a && b) a.forEach(x => b.forEach(y => { if (x !== y) pushEdge(agg, x, y, r); }));
+    }
+  } else {
+    for (const rid in doc.rels) {
+      const r = doc.rels[rid];
+      const a = elevate(r.source, placed), b = elevate(r.target, placed);
+      if (a && b && a !== b) pushEdge(agg, a, b, r);
+    }
+  }
+  return [...agg.values()];
+}
+function pushEdge(agg, from, to, r) {
+  const key = from + '|' + to;
+  let o = agg.get(key); if (!o) { o = { from, to, labels: [], rels: [] }; agg.set(key, o); }
+  if (r.label && !o.labels.includes(r.label)) o.labels.push(r.label);
+  o.rels.push(r.id);
+}
+
+function draw() {
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  // defs: grid + arrow
+  const defs = E('defs');
+  const pat = E('pattern', { id: 'grid', width: 26 * cam.scale, height: 26 * cam.scale, patternUnits: 'userSpaceOnUse', x: cam.x, y: cam.y });
+  pat.appendChild(E('path', { d: `M ${26 * cam.scale} 0 L 0 0 0 ${26 * cam.scale}`, fill: 'none', stroke: cssVar('--grid'), 'stroke-width': 1 }));
+  defs.appendChild(pat);
+  const mk = E('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
+  mk.appendChild(E('path', { d: 'M0 0 L10 5 L0 10 z', fill: cssVar('--mute') })); defs.appendChild(mk);
+  svg.appendChild(defs);
+  svg.appendChild(E('rect', { x: 0, y: 0, width: VB.w, height: VB.h, fill: 'url(#grid)' }));
+
+  const root = E('g', { transform: `translate(${cam.x},${cam.y}) scale(${cam.scale})` });
+  svg.appendChild(root);
+
+  const v = curView();
+  const placed = placedIds();
+  // edges first
+  const edgeLayer = E('g'); root.appendChild(edgeLayer);
+  viewEdges().forEach(ed => drawEdge(edgeLayer, ed));
+  // nodes
+  placed.forEach(id => drawNode(root, id));
+
+  // empty hint
+  const eh = $('#emptyHint');
+  if (!placed.length) { eh.hidden = false; eh.firstElementChild.textContent = curView().type === 'deployment' ? '배포 노드를 왼쪽에서 끌어다 놓으세요.' : '왼쪽에서 요소를 캔버스로 끌어다 놓으면 모델에 추가됩니다.'; }
+  else eh.hidden = true;
+
+  $('#zVal').textContent = Math.round(cam.scale * 100) + '%';
+}
+
+function nodeRect(id) { const p = curView().placements[id]; return p; }
+function center(id) { const p = nodeRect(id); return { x: p.x + p.w / 2, y: p.y + p.h / 2 }; }
+
+function drawEdge(layer, ed) {
+  const a = nodeRect(ed.from), b = nodeRect(ed.to); if (!a || !b) return;
+  const c1 = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, c2 = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+  const p1 = edgePoint(a, c1, c2), p2 = edgePoint(b, c2, c1);
+  const selected = selRel && ed.rels.includes(selRel);
+  const line = E('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: selected ? cssVar('--sel') : cssVar('--mute'), 'stroke-width': selected ? 2.5 : 1.6, 'marker-end': 'url(#arrow)' });
+  line.style.cursor = 'pointer';
+  line.addEventListener('mousedown', e => { e.stopPropagation(); selRel = ed.rels[0]; sel.clear(); draw(); renderInspector(); });
+  layer.appendChild(line);
+  const lab = ed.labels.join(', ');
+  if (lab) {
+    const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+    const fs = 12; _mc.font = fs + 'px Pretendard';
+    const w = Math.min(_mc.measureText(lab).width + 12, 240);
+    layer.appendChild(E('rect', { x: mx - w / 2, y: my - 11, width: w, height: 20, rx: 5, fill: cssVar('--panel'), stroke: cssVar('--line') }));
+    const txt = E('text', { x: mx, y: my + 3, 'text-anchor': 'middle', 'font-size': fs, fill: cssVar('--mute') }); txt.textContent = lab.length > 34 ? lab.slice(0, 33) + '…' : lab;
+    layer.appendChild(txt);
+  }
+}
+function edgePoint(r, from, to) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  if (!dx && !dy) return from;
+  const hw = r.w / 2, hh = r.h / 2;
+  const sx = dx === 0 ? Infinity : hw / Math.abs(dx), sy = dy === 0 ? Infinity : hh / Math.abs(dy);
+  const s = Math.min(sx, sy);
+  return { x: from.x + dx * s, y: from.y + dy * s };
+}
+
+function drawNode(root, id) {
+  const e = doc.elements[id]; const p = curView().placements[id]; if (!e || !p) return;
+  const g = E('g', { transform: `translate(${p.x},${p.y})`, 'data-id': id });
+  g.classList.add('node-rect');
+  const fill = tintColor(e);
+  const dark = ['person', 'system', 'container', 'component', 'instance'].includes(e.kind) || e.external;
+  const inkOnFill = (e.kind === 'node' || e.kind === 'infra') ? cssVar('--ink') : '#ffffff';
+  drawShape(g, e, p, fill);
+  // text
+  const pad = 12; let ty = e.kind === 'person' ? 42 : 22;
+  const isDep = e.kind === 'node' || e.kind === 'infra';
+  const nameColor = isDep ? cssVar('--ink') : '#ffffff';
+  const subColor = isDep ? cssVar('--mute') : 'rgba(255,255,255,.85)';
+  // type line
+  let typeLine = KIND[e.kind].label;
+  if (e.kind === 'container' && e.shape && e.shape !== 'box') typeLine = CONTAINER_SHAPES[e.shape];
+  if (e.kind === 'instance' && e.ofId && doc.elements[e.ofId]) typeLine = '인스턴스: ' + (doc.elements[e.ofId].name || '');
+  if (e.tech) typeLine += ': ' + e.tech;
+  if (e.external) typeLine = '외부 · ' + typeLine;
+  const nameFont = '700 14px Pretendard';
+  const nameLines = wrap(e.name || '(이름 없음)', p.w - pad * 2, nameFont);
+  // name
+  nameLines.slice(0, 2).forEach((ln, i) => { const t = E('text', { x: p.w / 2, y: ty + i * 17, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: nameColor }); t.textContent = ln; g.appendChild(t); });
+  ty += Math.min(nameLines.length, 2) * 17 + 2;
+  const tl = E('text', { x: p.w / 2, y: ty, 'text-anchor': 'middle', 'font-size': 10.5, fill: subColor }); tl.textContent = typeLine.length > 40 ? typeLine.slice(0, 39) + '…' : '[' + typeLine + ']'; g.appendChild(tl);
+  ty += 15;
+  if (e.desc) { const dl = wrap(e.desc, p.w - pad * 2, '11px Pretendard'); dl.slice(0, 3).forEach((ln, i) => { const t = E('text', { x: p.w / 2, y: ty + i * 13, 'text-anchor': 'middle', 'font-size': 11, fill: subColor }); t.textContent = ln; g.appendChild(t); }); }
+
+  // selection box + handle
+  if (sel.has(id)) {
+    g.appendChild(E('rect', { x: -4, y: -4, width: p.w + 8, height: p.h + 8, rx: 10, class: 'selbox' }));
+    if (sel.size === 1) {
+      const dot = E('circle', { cx: p.w + 4, cy: p.h / 2, r: 6, class: 'linkdot' });
+      dot.addEventListener('mousedown', ev => startLink(ev, id));
+      g.appendChild(dot);
+    }
+  }
+  g.addEventListener('mousedown', ev => startNodeDrag(ev, id));
+  g.addEventListener('dblclick', ev => { ev.stopPropagation(); drillInto(id); });
+  root.appendChild(g);
+}
+
+function drawShape(g, e, p, fill) {
+  const dep = e.kind === 'node' || e.kind === 'infra';
+  const stroke = dep ? cssVar('--depnode') : 'rgba(0,0,0,.08)';
+  if (e.kind === 'container' && e.shape === 'database') {
+    const rx = p.w / 2, ry = 12;
+    g.appendChild(E('path', { d: `M0 ${ry} a ${rx} ${ry} 0 0 1 ${p.w} 0 L ${p.w} ${p.h - ry} a ${rx} ${ry} 0 0 1 ${-p.w} 0 Z`, fill }));
+    g.appendChild(E('path', { d: `M0 ${ry} a ${rx} ${ry} 0 0 0 ${p.w} 0`, fill: 'none', stroke: 'rgba(255,255,255,.5)' }));
+  } else if (e.kind === 'container' && e.shape === 'queue') {
+    const rx = 14;
+    g.appendChild(E('path', { d: `M${rx} 0 L ${p.w - rx} 0 a ${rx} ${p.h / 2} 0 0 1 0 ${p.h} L ${rx} ${p.h} a ${rx} ${p.h / 2} 0 0 1 0 ${-p.h} Z`, fill }));
+  } else if (e.kind === 'container' && e.shape === 'filesystem') {
+    g.appendChild(E('path', { d: `M0 10 h ${p.w * .42} l 12 12 h ${p.w * .58 - 12} v ${p.h - 22} h ${-p.w} Z`, fill, rx: 8 }));
+  } else if (e.kind === 'person') {
+    g.appendChild(E('circle', { cx: p.w / 2, cy: 12, r: 11, fill }));
+    g.appendChild(E('rect', { x: 0, y: 24, width: p.w, height: p.h - 24, rx: 12, fill }));
+  } else if (dep) {
+    g.appendChild(E('rect', { x: 0, y: 0, width: p.w, height: p.h, rx: 8, fill: cssVar('--panel'), stroke, 'stroke-width': 1.5, 'stroke-dasharray': e.kind === 'node' ? '6 4' : '0' }));
+    // label tab
+    g.appendChild(E('rect', { x: 0, y: 0, width: Math.min(p.w, 120), height: 18, rx: 6, fill: stroke, opacity: .16 }));
+  } else {
+    g.appendChild(E('rect', { x: 0, y: 0, width: p.w, height: p.h, rx: e.kind === 'component' ? 8 : 10, fill }));
+    if (e.kind === 'container' && e.shape === 'mobile') g.appendChild(E('rect', { x: p.w / 2 - 14, y: p.h - 8, width: 28, height: 3, rx: 1.5, fill: 'rgba(255,255,255,.6)' }));
+    if (e.kind === 'container' && e.shape === 'browser') g.appendChild(E('line', { x1: 0, y1: 16, x2: p.w, y2: 16, stroke: 'rgba(255,255,255,.4)' }));
+    if (e.kind === 'component') g.appendChild(E('rect', { x: 6, y: 10, width: 10, height: 7, fill: 'rgba(255,255,255,.55)' }));
+  }
+}
+
+/* ============================================================
+   INTERACTION
+   ============================================================ */
+/* palette drag -> drop on canvas */
+stage.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('text/c4')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+stage.addEventListener('drop', e => {
+  const raw = e.dataTransfer.getData('text/c4'); if (!raw) return;
+  e.preventDefault();
+  const spec = JSON.parse(raw);
+  const r = stage.getBoundingClientRect();
+  const w = toWorld(e.clientX - r.left, e.clientY - r.top);
+  createElementFromSpec(spec, w.x - 95, w.y - 55);
+});
+
+function createElementFromSpec(spec, x, y) {
+  const v = curView();
+  let parentId = null;
+  if (spec.kind === 'container') parentId = v.scopeId; // system scope
+  else if (spec.kind === 'component') parentId = v.scopeId; // container scope
+  const e = {
+    id: uid('e'), kind: spec.kind, shape: spec.kind === 'container' ? (spec.shape || 'box') : null,
+    name: defaultName(spec.kind), desc: '', tech: '', external: !!spec.external, parentId, ofId: null
+  };
+  // component view: parent must be a container; container view: parent must be a system
+  if (spec.kind === 'container' && !(parentId && doc.elements[parentId] && doc.elements[parentId].kind === 'system')) e.parentId = v.scopeId;
+  if ((spec.kind === 'person' || spec.kind === 'system')) e.parentId = null;
+  if (spec.kind === 'instance') { const conts = Object.values(doc.elements).filter(x => x.kind === 'container'); e.ofId = conts[0] ? conts[0].id : null; e.name = e.ofId ? doc.elements[e.ofId].name : '컨테이너 인스턴스'; }
+  doc.elements[e.id] = e;
+  const size = defaultSize(e);
+  v.placements[e.id] = { x: Math.round(x), y: Math.round(y), w: size.w, h: size.h };
+  sel = new Set([e.id]); selRel = null;
+  commit();
+  afterStructuralChange();
+}
+function defaultName(kind) { return ({ person: '사용자', system: '소프트웨어 시스템', container: '컨테이너', component: '컴포넌트', node: '배포 노드', infra: '인프라', instance: '컨테이너 인스턴스' })[kind] || '요소'; }
+function defaultSize(e) {
+  if (e.kind === 'person') return { w: 160, h: 104 };
+  if (e.kind === 'node' || e.kind === 'infra') return { w: 260, h: 170 };
+  if (e.kind === 'instance') return { w: 170, h: 96 };
+  return { w: 190, h: 112 };
+}
+
+/* node drag / selection */
+let drag = null;
+function startNodeDrag(ev, id) {
+  if (ev.button !== 0) return;
+  ev.stopPropagation();
+  closeMenus();
+  if (ev.shiftKey) { if (sel.has(id)) sel.delete(id); else sel.add(id); selRel = null; draw(); renderInspector(); renderTree(); return; }
+  if (!sel.has(id)) { sel = new Set([id]); }
+  selRel = null;
+  const start = toWorld(ev.clientX - stage.getBoundingClientRect().left, ev.clientY - stage.getBoundingClientRect().top);
+  const origin = {}; sel.forEach(sid => { const p = curView().placements[sid]; if (p) origin[sid] = { x: p.x, y: p.y }; });
+  drag = { id, start, origin, moved: false };
+  draw(); renderInspector(); renderTree();
+  window.addEventListener('mousemove', onNodeDragMove);
+  window.addEventListener('mouseup', onNodeDragUp);
+}
+function onNodeDragMove(ev) {
+  if (!drag) return;
+  const r = stage.getBoundingClientRect();
+  const w = toWorld(ev.clientX - r.left, ev.clientY - r.top);
+  let dx = w.x - drag.start.x, dy = w.y - drag.start.y;
+  if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+  for (const sid in drag.origin) { const p = curView().placements[sid]; p.x = Math.round(drag.origin[sid].x + dx); p.y = Math.round(drag.origin[sid].y + dy); }
+  draw();
+}
+function onNodeDragUp() {
+  window.removeEventListener('mousemove', onNodeDragMove); window.removeEventListener('mouseup', onNodeDragUp);
+  if (drag && drag.moved) commit('drag');
+  drag = null;
+}
+
+/* relationship creation */
+let linking = null;
+function startLink(ev, fromId) {
+  ev.stopPropagation(); ev.preventDefault();
+  linking = { from: fromId, line: null };
+  window.addEventListener('mousemove', onLinkMove); window.addEventListener('mouseup', onLinkUp);
+}
+function onLinkMove(ev) {
+  if (!linking) return;
+  const r = stage.getBoundingClientRect();
+  const w = toWorld(ev.clientX - r.left, ev.clientY - r.top);
+  const c = center(linking.from);
+  if (!linking.line) { linking.line = E('line', { stroke: cssVar('--sel'), 'stroke-width': 2, 'stroke-dasharray': '5 4', 'marker-end': 'url(#arrow)' }); svg.querySelector('g').appendChild(linking.line); }
+  linking.line.setAttribute('x1', c.x); linking.line.setAttribute('y1', c.y);
+  linking.line.setAttribute('x2', w.x); linking.line.setAttribute('y2', w.y);
+}
+function onLinkUp(ev) {
+  window.removeEventListener('mousemove', onLinkMove); window.removeEventListener('mouseup', onLinkUp);
+  if (!linking) return;
+  const tgt = document.elementFromPoint(ev.clientX, ev.clientY);
+  const g = tgt && tgt.closest ? tgt.closest('[data-id]') : null;
+  const toId = g && g.getAttribute('data-id');
+  const from = linking.from; linking = null;
+  if (toId && toId !== from) { addRelationship(from, toId); }
+  else draw();
+}
+function addRelationship(source, target) {
+  // avoid exact duplicate
+  const dup = Object.values(doc.rels).find(r => r.source === source && r.target === target);
+  const r = { id: uid('r'), source, target, label: '사용', tech: '', desc: '' };
+  doc.rels[r.id] = r; selRel = r.id; sel.clear();
+  commit(); afterStructuralChange();
+}
+
+/* pan + zoom on stage */
+stage.addEventListener('mousedown', ev => {
+  if (ev.button !== 0 && ev.button !== 1) return;
+  // clicking empty canvas
+  if (ev.target === svg || ev.target.tagName === 'rect' && ev.target.getAttribute('fill') === 'url(#grid)') {
+    sel.clear(); selRel = null; draw(); renderInspector(); renderTree();
+    const sx = ev.clientX, sy = ev.clientY, c0 = { x: cam.x, y: cam.y };
+    const mv = e => { cam.x = c0.x + (e.clientX - sx); cam.y = c0.y + (e.clientY - sy); draw(); };
+    const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); doc.views[curViewId].camera = { x: cam.x, y: cam.y, scale: cam.scale }; };
+    window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
+  }
+});
+stage.addEventListener('wheel', ev => {
+  ev.preventDefault();
+  if (ev.ctrlKey || ev.metaKey) {
+    const r = stage.getBoundingClientRect(); const mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    const factor = Math.exp(-ev.deltaY * 0.0016);
+    zoomAt(mx, my, factor);
+  } else { cam.x -= ev.deltaX; cam.y -= ev.deltaY; draw(); }
+}, { passive: false });
+function zoomAt(mx, my, factor) {
+  const ns = clamp(cam.scale * factor, 0.2, 3);
+  const k = ns / cam.scale;
+  cam.x = mx - (mx - cam.x) * k; cam.y = my - (my - cam.y) * k; cam.scale = ns;
+  draw();
+}
+function zoomBy(f) { zoomAt(VB.w / 2, VB.h / 2, f); }
+function fitView() {
+  const ids = placedIds(); if (!ids.length) { cam = { x: 60, y: 60, scale: 1 }; draw(); return; }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  ids.forEach(id => { const p = curView().placements[id]; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.h); });
+  const pad = 60; const w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2;
+  const s = clamp(Math.min(VB.w / w, VB.h / h), 0.2, 1.6);
+  cam.scale = s; cam.x = (VB.w - (x1 + x0) * s) / 2; cam.y = (VB.h - (y1 + y0) * s) / 2;
+  draw();
+}
+
+/* drill-down */
+function drillInto(id) {
+  const e = doc.elements[id]; if (!e) return;
+  if (e.kind === 'system') { switchView(ensureChildView('container', id, 'container').id); commit(); setDirty(dirty || true); toast(e.name + ' · 컨테이너 뷰'); }
+  else if (e.kind === 'container' && curView().type !== 'deployment') { switchView(ensureChildView('component', id, 'component').id); commit(); toast(e.name + ' · 컴포넌트 뷰'); }
+  else { // not drillable -> focus name in inspector
+    sel = new Set([id]); selRel = null; renderInspector(); draw();
+    const nf = $('#inspName'); if (nf) { nf.focus(); nf.select(); }
+  }
+}
+
+/* ============================================================
+   INSPECTOR
+   ============================================================ */
+function renderInspector() {
+  const ins = $('#insp'); const main = $('#main');
+  if (selRel && doc.rels[selRel]) { renderRelInspector(ins); main.classList.add('insp'); return; }
+  if (sel.size === 1) { renderElemInspector(ins, [...sel][0]); main.classList.add('insp'); return; }
+  if (sel.size > 1) { renderMultiInspector(ins); main.classList.add('insp'); return; }
+  main.classList.remove('insp'); ins.innerHTML = '';
+}
+function fld(label, inputHTML) { return `<label class="fld"><span>${esc(label)}</span>${inputHTML}</label>`; }
+function renderElemInspector(ins, id) {
+  const e = doc.elements[id]; if (!e) { ins.innerHTML = ''; return; }
+  const inView = !!curView().placements[id];
+  const canShape = e.kind === 'container';
+  const shapeOpts = Object.keys(CONTAINER_SHAPES).map(s => `<option value="${s}"${e.shape === s ? ' selected' : ''}>${esc(CONTAINER_SHAPES[s])}</option>`).join('');
+  const contOpts = Object.values(doc.elements).filter(x => x.kind === 'container').map(c => `<option value="${c.id}"${e.ofId === c.id ? ' selected' : ''}>${esc(c.name || '컨테이너')}</option>`).join('');
+  const drillable = e.kind === 'system' || e.kind === 'container';
+  ins.innerHTML = `
+    <h3>${esc(KIND[e.kind].label)}</h3>
+    ${fld('이름', `<input id="inspName" maxlength="200" value="${esc(e.name)}">`)}
+    ${fld('설명', `<textarea id="inspDesc" maxlength="600">${esc(e.desc)}</textarea>`)}
+    ${e.kind !== 'person' && e.kind !== 'node' && e.kind !== 'infra' ? fld('기술', `<input id="inspTech" maxlength="120" placeholder="예: Spring Boot, PostgreSQL" value="${esc(e.tech)}">`) : ''}
+    ${canShape ? fld('모양', `<select id="inspShape">${shapeOpts}</select>`) : ''}
+    ${e.kind === 'instance' ? fld('어느 컨테이너의 인스턴스', `<select id="inspOf">${contOpts || '<option value="">(컨테이너 없음)</option>'}</select>`) : ''}
+    ${(e.kind === 'person' || e.kind === 'system') ? `<div class="fld row"><label><input type="checkbox" id="inspExt"${e.external ? ' checked' : ''}> 외부 요소(이 시스템 밖)</label></div>` : ''}
+    <div class="insp-note">이 요소가 쓰인 뷰: ${viewsUsing(id)}곳</div>
+    <div class="insp-actions">
+      ${drillable ? `<button id="inspDrill">↳ ${e.kind === 'system' ? '컨테이너' : '컴포넌트'} 뷰 열기</button>` : ''}
+      ${inView ? `<button id="inspRemove">이 뷰에서 빼기</button>` : `<button id="inspAdd">이 뷰에 추가</button>`}
+      <button class="danger" id="inspDelete">모델에서 완전 삭제</button>
+    </div>`;
+  const on = (sel2, ev, fn) => { const el = ins.querySelector(sel2); if (el) el.addEventListener(ev, fn); };
+  on('#inspName', 'input', e2 => { e.name = e2.target.value; liveCommit(); draw(); renderTree(); });
+  on('#inspDesc', 'input', e2 => { e.desc = e2.target.value; liveCommit(); draw(); });
+  on('#inspTech', 'input', e2 => { e.tech = e2.target.value; liveCommit(); draw(); });
+  on('#inspShape', 'change', e2 => { e.shape = e2.target.value; commit(); draw(); renderTree(); });
+  on('#inspOf', 'change', e2 => { e.ofId = e2.target.value; commit(); draw(); renderTree(); });
+  on('#inspExt', 'change', e2 => { e.external = e2.target.checked; commit(); draw(); renderTree(); });
+  on('#inspDrill', 'click', () => drillInto(id));
+  on('#inspRemove', 'click', () => { delete curView().placements[id]; sel.clear(); commit(); afterStructuralChange(); toast('이 뷰에서 뺐어요. (모델에는 남아 있어요)'); });
+  on('#inspAdd', 'click', () => { addToView(id); });
+  on('#inspDelete', 'click', () => confirmDeleteElement(id));
+}
+let _liveT = null;
+function liveCommit() { setDirty(true); clearTimeout(_liveT); _liveT = setTimeout(() => commit('edit'), 400); }
+
+function addToView(id) {
+  const v = curView();
+  const cx = toWorld(VB.w / 2, VB.h / 2); const e = doc.elements[id]; const size = defaultSize(e);
+  v.placements[id] = { x: Math.round(cx.x - size.w / 2), y: Math.round(cx.y - size.h / 2), w: size.w, h: size.h };
+  sel = new Set([id]); commit(); afterStructuralChange();
+}
+function renderRelInspector(ins) {
+  const r = doc.rels[selRel]; if (!r) return;
+  const nm = eid => (doc.elements[eid] && doc.elements[eid].name) || '?';
+  ins.innerHTML = `<h3>관계</h3>
+    <div class="insp-note">${esc(nm(r.source))} → ${esc(nm(r.target))}</div>
+    ${fld('설명/레이블', `<input id="relLabel" maxlength="200" value="${esc(r.label)}">`)}
+    ${fld('기술', `<input id="relTech" maxlength="120" placeholder="예: HTTPS/JSON" value="${esc(r.tech)}">`)}
+    <div class="insp-actions"><button class="danger" id="relDel">관계 삭제</button></div>`;
+  ins.querySelector('#relLabel').addEventListener('input', e => { r.label = e.target.value; liveCommit(); draw(); });
+  ins.querySelector('#relTech').addEventListener('input', e => { r.tech = e.target.value; liveCommit(); draw(); });
+  ins.querySelector('#relDel').addEventListener('click', () => { delete doc.rels[selRel]; selRel = null; commit(); afterStructuralChange(); });
+}
+function renderMultiInspector(ins) {
+  ins.innerHTML = `<h3>${sel.size}개 선택됨</h3>
+    <div class="insp-actions">
+      <button id="mAlignL">왼쪽 맞춤</button><button id="mAlignT">위 맞춤</button>
+      <button id="mDistH">가로 간격 균등</button><button id="mDistV">세로 간격 균등</button>
+      <button id="mRemove">이 뷰에서 빼기</button>
+      <button class="danger" id="mDelete">모델에서 완전 삭제</button>
+    </div>`;
+  const P = curView().placements;
+  const ids = [...sel].filter(id => P[id]);
+  ins.querySelector('#mAlignL').onclick = () => { const x = Math.min(...ids.map(i => P[i].x)); ids.forEach(i => P[i].x = x); commit(); draw(); };
+  ins.querySelector('#mAlignT').onclick = () => { const y = Math.min(...ids.map(i => P[i].y)); ids.forEach(i => P[i].y = y); commit(); draw(); };
+  ins.querySelector('#mDistH').onclick = () => { const s = ids.slice().sort((a, b) => P[a].x - P[b].x); if (s.length < 3) return; const x0 = P[s[0]].x, x1 = P[s[s.length - 1]].x, step = (x1 - x0) / (s.length - 1); s.forEach((i, k) => P[i].x = Math.round(x0 + step * k)); commit(); draw(); };
+  ins.querySelector('#mDistV').onclick = () => { const s = ids.slice().sort((a, b) => P[a].y - P[b].y); if (s.length < 3) return; const y0 = P[s[0]].y, y1 = P[s[s.length - 1]].y, step = (y1 - y0) / (s.length - 1); s.forEach((i, k) => P[i].y = Math.round(y0 + step * k)); commit(); draw(); };
+  ins.querySelector('#mRemove').onclick = () => { ids.forEach(i => delete curView().placements[i]); sel.clear(); commit(); afterStructuralChange(); };
+  ins.querySelector('#mDelete').onclick = () => confirmDeleteMany(ids);
+}
+
+/* ---------- delete from model ---------- */
+function descendants(id) { const out = []; const walk = p => childrenOf(p).forEach(c => { out.push(c.id); walk(c.id); }); walk(id); return out; }
+function deleteElements(ids) {
+  const all = new Set();
+  ids.forEach(id => { all.add(id); descendants(id).forEach(d => all.add(d)); });
+  // also instances referencing deleted containers
+  Object.values(doc.elements).forEach(e => { if (e.kind === 'instance' && all.has(e.ofId)) all.add(e.id); });
+  all.forEach(id => {
+    delete doc.elements[id];
+    Object.values(doc.views).forEach(v => { delete v.placements[id]; if (v.scopeId === id) delete doc.views[v.id]; });
+  });
+  for (const rid in doc.rels) { const r = doc.rels[rid]; if (all.has(r.source) || all.has(r.target)) delete doc.rels[rid]; }
+  sel.clear(); selRel = null;
+  if (!doc.views[curViewId]) curViewId = landscapeView().id;
+  commit(); afterStructuralChange();
+}
+function confirmDeleteElement(id) {
+  const e = doc.elements[id]; const kids = descendants(id).length;
+  modalConfirm('모델에서 완전 삭제', `“${e.name || '이 요소'}”을(를) 모델에서 완전히 삭제할까요?` + (kids ? `\n하위 요소 ${kids}개와 관련 관계, 모든 뷰에서의 표시도 함께 삭제됩니다.` : `\n모든 뷰에서의 표시와 관련 관계도 함께 삭제됩니다.`), () => { deleteElements([id]); toast('삭제했어요.'); }, true);
+}
+function confirmDeleteMany(ids) {
+  modalConfirm('모델에서 완전 삭제', `${ids.length}개 요소를 모델에서 완전히 삭제할까요?\n하위 요소와 관련 관계, 모든 뷰 표시가 함께 삭제됩니다.`, () => { deleteElements(ids); toast('삭제했어요.'); }, true);
+}
+
+/* ============================================================
+   MODALS
+   ============================================================ */
+function openModal(html) { const m = $('#modal'); $('#modalBox').innerHTML = html; m.hidden = false; }
+function closeModal() { $('#modal').hidden = true; }
+$('#modal').addEventListener('mousedown', e => { if (e.target === $('#modal')) closeModal(); });
+function modalPrompt(title, label, def, onOk) {
+  openModal(`<h2>${esc(title)}</h2>${fld(label, `<input id="mInput" value="${esc(def || '')}">`)}<p class="merr" id="mErr"></p><div class="mrow"><button id="mCancel">취소</button><button class="prim" id="mOk">확인</button></div>`);
+  const inp = $('#mInput'); inp.focus(); inp.select();
+  const ok = () => { if (onOk(inp.value.trim()) !== false) closeModal(); };
+  $('#mOk').onclick = ok; $('#mCancel').onclick = closeModal;
+  inp.onkeydown = e => { if (e.key === 'Enter') ok(); if (e.key === 'Escape') closeModal(); };
+}
+function modalConfirm(title, body, onOk, danger) {
+  openModal(`<h2>${esc(title)}</h2><p style="white-space:pre-line;color:var(--mute);line-height:1.6">${esc(body)}</p><div class="mrow"><button id="mCancel">취소</button><button class="${danger ? 'danger' : 'prim'}" id="mOk">${danger ? '삭제' : '확인'}</button></div>`);
+  $('#mOk').onclick = () => { onOk(); closeModal(); };
+  $('#mCancel').onclick = closeModal;
+}
+
+/* ============================================================
+   THEME
+   ============================================================ */
+function applyTheme() { document.documentElement.setAttribute('data-theme', theme); localStorage.setItem('c4.theme', theme); draw(); }
+function toggleTheme() { theme = theme === 'light' ? 'dark' : 'light'; applyTheme(); }
+
+/* ============================================================
+   EXPORT (PNG / SVG)
+   ============================================================ */
+function buildExportSVG() {
+  const ids = placedIds(); if (!ids.length) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  ids.forEach(id => { const p = curView().placements[id]; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.h); });
+  const pad = 40; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+  const W = x1 - x0, H = y1 - y0;
+  // reuse the live root by cloning current drawing transformed to origin
+  const saveCam = { ...cam };
+  cam = { x: -x0, y: -y0, scale: 1 };
+  const prevVB = { ...VB }; VB = { w: W, h: H };
+  draw();
+  const liveRoot = svg.querySelector('g');
+  const out = document.createElementNS(SVGNS, 'svg');
+  out.setAttribute('xmlns', SVGNS); out.setAttribute('width', W); out.setAttribute('height', H); out.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  out.appendChild(E('rect', { x: 0, y: 0, width: W, height: H, fill: cssVar('--canvas') }));
+  // copy defs (arrow marker)
+  const defs = svg.querySelector('defs').cloneNode(true); out.appendChild(defs);
+  const clone = liveRoot.cloneNode(true); out.appendChild(clone);
+  cam = saveCam; VB = prevVB; draw();
+  return { svg: out, W, H };
+}
+function exportSVG() {
+  const r = buildExportSVG(); if (!r) { toast('내보낼 요소가 없어요.'); return; }
+  const text = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(r.svg);
+  FileAPI.exportFile({ kind: 'svg', defaultName: (viewFileName()) + '.svg', text });
+}
+function exportPNG() {
+  const r = buildExportSVG(); if (!r) { toast('내보낼 요소가 없어요.'); return; }
+  const text = new XMLSerializer().serializeToString(r.svg);
+  const scale = 2;
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = r.W * scale; c.height = r.H * scale;
+    const ctx = c.getContext('2d'); ctx.scale(scale, scale); ctx.drawImage(img, 0, 0);
+    const data = c.toDataURL('image/png').split(',')[1];
+    FileAPI.exportFile({ kind: 'png', defaultName: viewFileName() + '.png', base64: data });
+  };
+  img.onerror = () => toast('PNG 생성에 실패했어요.');
+  img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(text)));
+}
+function viewFileName() { const v = curView(); return (doc.name + '-' + (v.name || VIEW_LABEL[v.type])).replace(/[\\/:*?"<>|]+/g, '_'); }
+
+/* ============================================================
+   FILE: new / open / save
+   ============================================================ */
+function loadDoc(d, path) {
+  doc = d; filePath = path || null;
+  curViewId = (landscapeView() || Object.values(doc.views)[0]).id;
+  past = []; future = []; _lastSnap = snapshot(); commit._k = null;
+  sel.clear(); selRel = null;
+  cam = { x: 0, y: 0, scale: 1 };
+  setDirty(false);
+  afterStructuralChange(); fitView();
+}
+function doNew() { loadDoc(newDoc()); toast('새 프로젝트'); }
+async function doOpen(path) {
+  const res = path ? await FileAPI.readFile(path) : await FileAPI.openProject();
+  if (res.canceled) return; if (res.error) { toast('열기 실패: ' + res.error); return; }
+  let parsed; try { parsed = JSON.parse(res.text); } catch (e) { toast('파일을 읽을 수 없어요 (형식 오류).'); return; }
+  loadDoc(normalize(parsed), res.path || null);
+  toast('열었어요: ' + (res.path ? res.path.split(/[\\/]/).pop() : ''));
+}
+async function doSave(forceDialog) {
+  doc.meta.updated = Date.now();
+  const text = JSON.stringify(doc, null, 2);
+  const res = await FileAPI.saveProject({ text, path: forceDialog ? null : filePath, suggestedName: doc.name });
+  if (res.canceled) return false; if (res.error) { toast('저장 실패: ' + res.error); return false; }
+  filePath = res.path || filePath; setDirty(false);
+  toast('저장했어요' + (res.path ? ': ' + res.path.split(/[\\/]/).pop() : ''));
+  return true;
+}
+
+/* unsaved-change guard for new/open/close */
+let pendingAfterDiscard = null;
+function guard(next) {
+  if (!dirty) { next(); return; }
+  if (isElectron) { pendingAfterDiscard = next; FileAPI.confirmDiscard(null); }
+  else { if (confirm('저장하지 않은 변경이 있어요. 계속할까요? (취소하면 멈춤)')) next(); }
+}
+if (isElectron) FileAPI.onDiscardResult(async r => {
+  const next = pendingAfterDiscard; pendingAfterDiscard = null;
+  if (r.choice === 2) return; // cancel
+  if (r.choice === 0) { const ok = await doSave(false); if (!ok) return; }
+  if (next) next(); else FileAPI.forceClose();
+});
+
+/* ============================================================
+   MENU / BUTTON WIRING
+   ============================================================ */
+$('#btnSave').onclick = () => doSave(false);
+$('#btnOpen').onclick = () => guard(() => doOpen());
+$('#btnTheme').onclick = toggleTheme;
+$('#btnExport').onclick = (e) => simpleMenu(e.currentTarget, [{ label: 'PNG로 내보내기', act: 'png' }, { label: 'SVG로 내보내기', act: 'svg' }], it => it.act === 'png' ? exportPNG() : exportSVG());
+$('#zIn').onclick = () => zoomBy(1.2);
+$('#zOut').onclick = () => zoomBy(1 / 1.2);
+$('#zVal').onclick = () => fitView();
+$('#treeSearch').addEventListener('input', renderTree);
+
+FileAPI.onMenu((action, payload) => {
+  switch (action) {
+    case 'new': guard(doNew); break;
+    case 'open': guard(() => doOpen()); break;
+    case 'open-path': guard(() => doOpen(payload)); break;
+    case 'save': doSave(false); break;
+    case 'save-as': doSave(true); break;
+    case 'export-png': exportPNG(); break;
+    case 'export-svg': exportSVG(); break;
+    case 'toggle-theme': toggleTheme(); break;
+    case 'zoom-in': zoomBy(1.2); break;
+    case 'zoom-out': zoomBy(1 / 1.2); break;
+    case 'zoom-fit': fitView(); break;
+    case 'undo': undo(); break;
+    case 'redo': redo(); break;
+    case 'select-all': sel = new Set(placedIds()); selRel = null; draw(); renderInspector(); renderTree(); break;
+    case 'delete': if (selRel) { delete doc.rels[selRel]; selRel = null; commit(); afterStructuralChange(); } else if (sel.size) deleteSelectionFromView(); break;
+    case 'app-close': guard(() => FileAPI.forceClose()); if (!dirty) {} break;
+  }
+});
+function deleteSelectionFromView() {
+  // Delete key removes from current view (not model) for safety; model delete is explicit in inspector
+  const ids = [...sel].filter(id => curView().placements[id]);
+  if (!ids.length) return;
+  ids.forEach(i => delete curView().placements[i]); sel.clear(); commit(); afterStructuralChange();
+  toast('이 뷰에서 뺐어요. (모델에는 남아 있어요 · 완전 삭제는 인스펙터에서)');
+}
+
+/* keyboard (browser fallback only; Electron uses menu accelerators) */
+if (!isElectron) window.addEventListener('keydown', e => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ''));
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); doSave(e.shiftKey); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') { e.preventDefault(); guard(() => doOpen()); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') { e.preventDefault(); guard(doNew); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); toggleTheme(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !typing) { e.preventDefault(); sel = new Set(placedIds()); draw(); renderInspector(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && !typing) { e.preventDefault(); if (selRel) { delete doc.rels[selRel]; selRel = null; commit(); afterStructuralChange(); } else if (sel.size) deleteSelectionFromView(); }
+});
+
+/* ============================================================
+   INIT
+   ============================================================ */
+window.addEventListener('resize', resize);
+applyTheme();
+resize();
+loadDoc(newDoc());
+// expose for tests
+window.__c4 = { get doc() { return doc; }, get sel() { return sel; }, get cam() { return cam; }, get curViewId() { return curViewId; }, createElementFromSpec, addRelationship, drillInto, switchView, normalize, newDoc, exportSVG, buildExportSVG, loadDoc, curView, placedIds, viewEdges, toggleTheme, doSave, deleteElements };
