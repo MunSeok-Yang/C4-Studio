@@ -196,7 +196,7 @@ function setDirty(d) {
   const star = d ? '● ' : '';
   const base = (filePath ? filePath.split(/[\\/]/).pop() : doc.name) || 'C4 Studio';
   FileAPI.setTitle(star + base + ' — C4 Studio');
-  const sb = $('#btnSave'); if (sb) sb.textContent = d ? '저장 ●' : '저장';
+  const sb = $('#btnSave'); if (sb) { sb.classList.toggle('dirty', !!d); sb.title = d ? '저장되지 않은 변경 사항이 있어요' : '저장'; }
 }
 
 /* ============================================================
@@ -312,12 +312,10 @@ function simpleMenu(anchor, items, onPick) {
   const m = document.createElement('div'); m.className = 'ov'; m.style.background = 'transparent'; m.dataset.menu = '1';
   const box = document.createElement('div');
   const r = anchor.getBoundingClientRect();
-  box.style.cssText = `position:fixed;left:${Math.min(r.left, innerWidth - 240)}px;top:${r.bottom + 4}px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px;min-width:200px;max-height:70vh;overflow:auto;z-index:70`;
+  box.className = 'menu'; box.style.left = Math.min(r.left, innerWidth - 240) + 'px'; box.style.top = (r.bottom + 6) + 'px';
   items.forEach(it => {
-    if (it.sep) { const s = document.createElement('div'); s.style.cssText = 'height:1px;background:var(--line);margin:5px 0'; box.appendChild(s); return; }
+    if (it.sep) { const s = document.createElement('div'); s.className = 'msep'; box.appendChild(s); return; }
     const b = document.createElement('button'); b.textContent = it.label;
-    b.style.cssText = 'display:block;width:100%;text-align:left;border:none;background:transparent;padding:7px 10px;border-radius:7px;font-size:13px;white-space:pre';
-    b.onmouseenter = () => b.style.background = 'var(--hover)'; b.onmouseleave = () => b.style.background = 'transparent';
     b.onclick = () => { closeMenus(); onPick(it); };
     box.appendChild(b);
   });
@@ -354,7 +352,7 @@ function renderPalette() {
     component: '이 컨테이너 안의 컴포넌트를 놓으세요.',
     deployment: '배포 노드를 놓고, 그 위에 컨테이너 인스턴스를 올리세요. 컨테이너 사이 관계가 인스턴스 사이에 자동으로 그려집니다.'
   };
-  $('#palHint').textContent = hints[v.type] || '';
+  $('#palHint').textContent = (hints[v.type] || '') + ' 관계는 요소 가장자리의 점을 끌어 다른 요소 위에 놓으면 만들어져요 (Alt+드래그도 돼요).';
 }
 function paletteIcon(spec) {
   const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('fill', 'none'); g.setAttribute('stroke', 'currentColor'); g.setAttribute('stroke-width', '1.7');
@@ -444,7 +442,7 @@ function clip1(t, maxW, font) { _mc.font = font; t = String(t || ''); if (_mc.me
    ============================================================ */
 const svg = $('#svg'); const stage = $('#stage');
 let VB = { w: 1200, h: 800 };
-function resize() { const r = stage.getBoundingClientRect(); VB.w = r.width; VB.h = r.height; svg.setAttribute('viewBox', `0 0 ${VB.w} ${VB.h}`); draw(); }
+function resize() { const r = stage.getBoundingClientRect(); VB.w = r.width; VB.h = r.height; svg.setAttribute('viewBox', `0 0 ${VB.w} ${VB.h}`); draw(); if (linking) drawLinkPreview(); }
 function toWorld(px, py) { return { x: (px - cam.x) / cam.scale, y: (py - cam.y) / cam.scale }; }
 
 /* which element ids are shown in current view */
@@ -481,7 +479,9 @@ function viewEdges() {
       if (a && b && a !== b) pushEdge(agg, a, b, r);
     }
   }
-  return [...agg.values()];
+  const out = [...agg.values()];
+  out.forEach(e => { e.twoWay = agg.has(e.to + '|' + e.from); });
+  return out;
 }
 function pushEdge(agg, from, to, r) {
   const key = from + '|' + to;
@@ -499,6 +499,8 @@ function draw() {
   defs.appendChild(pat);
   const mk = E('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
   mk.appendChild(E('path', { d: 'M0 0 L10 5 L0 10 z', fill: EDGE })); defs.appendChild(mk);
+  const mk2 = E('marker', { id: 'arrowPink', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
+  mk2.appendChild(E('path', { d: 'M0 0 L10 5 L0 10 z', fill: PINK })); defs.appendChild(mk2);
   svg.appendChild(defs);
   svg.appendChild(E('rect', { x: 0, y: 0, width: VB.w, height: VB.h, fill: 'url(#grid)' }));
 
@@ -527,19 +529,24 @@ function center(id) { const p = nodeRect(id); return { x: p.x + p.w / 2, y: p.y 
 function drawEdge(layer, ed) {
   const a = nodeRect(ed.from), b = nodeRect(ed.to); if (!a || !b) return;
   const c1 = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, c2 = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
-  const p1 = edgePoint(a, c1, c2), p2 = edgePoint(b, c2, c1);
+  let p1 = edgePoint(a, c1, c2), p2 = edgePoint(b, c2, c1);
+  const len = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1, ux = (p2.x - p1.x) / len, uy = (p2.y - p1.y) / len;
+  if (ed.twoWay) { const o = 9; p1 = { x: p1.x - uy * o, y: p1.y + ux * o }; p2 = { x: p2.x - uy * o, y: p2.y + ux * o }; }
+  p2 = { x: p2.x - ux * 3, y: p2.y - uy * 3 }; // leave a hair of space before the target border
   const selected = selRel && ed.rels.includes(selRel);
   // transparent hit line for easier clicking
   const hit = E('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: 'transparent', 'stroke-width': 14 });
   hit.style.cursor = 'pointer';
   hit.addEventListener('mousedown', e => { e.stopPropagation(); selRel = ed.rels[0]; sel.clear(); draw(); renderInspector(); });
   layer.appendChild(hit);
-  const line = E('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: selected ? PINK : EDGE, 'stroke-width': selected ? 2.2 : 1.6, 'marker-end': 'url(#arrow)' });
+  const line = E('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: selected ? PINK : EDGE, 'stroke-width': selected ? 2.2 : 1.6, 'marker-end': selected ? 'url(#arrowPink)' : 'url(#arrow)' });
   line.style.pointerEvents = 'none';
   layer.appendChild(line);
   const lab = ed.labels.join(', ');
   if (lab) {
-    const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+    // two-way pairs: put each label nearer its own source and nudge it to its own side so they don't stack
+    const t = ed.twoWay ? .36 : .5, side = ed.twoWay ? 14 : 0;
+    const mx = p1.x + (p2.x - p1.x) * t - uy * side, my = p1.y + (p2.y - p1.y) * t + ux * side;
     const lines = wrap(lab, 170, '600 12px Pretendard').slice(0, 2);
     const fs = 12; _mc.font = '600 12px Pretendard';
     const w = Math.min(Math.max(...lines.map(l => _mc.measureText(l).width)) + 14, 220);
@@ -569,14 +576,21 @@ function drawNode(root, id) {
   } else {
     drawTextBlock(g, e, a);
   }
-  // selection box + link handle
+  // selection box
   if (sel.has(id)) {
+    g.classList.add('sel');
     g.appendChild(E('rect', { x: -4, y: -4, width: p.w + 8, height: p.h + 8, rx: 10, class: 'selbox' }));
-    if (sel.size === 1) {
-      const dot = E('circle', { cx: p.w + 4, cy: p.h / 2, r: 6, class: 'linkdot' });
-      dot.addEventListener('mousedown', ev => startLink(ev, id));
-      g.appendChild(dot);
-    }
+  }
+  // link handles on all four sides (visible on hover / when selected)
+  if (!linking && !(sel.size > 1 && sel.has(id))) {
+    [[p.w / 2, -6], [p.w + 6, p.h / 2], [p.w / 2, p.h + 6], [-6, p.h / 2]].forEach(([cx, cy]) => {
+      const hg = E('g', { class: 'linkhandle' });
+      hg.appendChild(E('circle', { cx, cy, r: 14, class: 'linkhit' }));
+      hg.appendChild(E('circle', { cx, cy, r: 6, class: 'linkdot' }));
+      hg.addEventListener('mousedown', ev => startLink(ev, id));
+      hg.appendChild(Object.assign(E('title'), { textContent: '끌어서 다른 요소와 관계 연결' }));
+      g.appendChild(hg);
+    });
   }
   g.addEventListener('mousedown', ev => startNodeDrag(ev, id));
   g.addEventListener('dblclick', ev => { ev.stopPropagation(); drillInto(id); });
@@ -700,6 +714,7 @@ function defaultSize(e) {
 let drag = null;
 function startNodeDrag(ev, id) {
   if (ev.button !== 0) return;
+  if (ev.altKey) return startLink(ev, id);
   ev.stopPropagation();
   closeMenus();
   if (ev.shiftKey) { if (sel.has(id)) sel.delete(id); else sel.add(id); selRel = null; draw(); renderInspector(); renderTree(); return; }
@@ -729,33 +744,70 @@ function onNodeDragUp() {
 
 /* relationship creation */
 let linking = null;
+const LINK_SNAP = 24; // px (screen) — how close to an element counts as "on" it
 function startLink(ev, fromId) {
+  if (ev.button !== 0) return;
   ev.stopPropagation(); ev.preventDefault();
-  linking = { from: fromId, line: null };
+  closeMenus();
+  linking = { from: fromId, to: null, pt: null };
+  draw(); // hides handles while linking
   window.addEventListener('mousemove', onLinkMove); window.addEventListener('mouseup', onLinkUp);
+  window.addEventListener('keydown', onLinkKey);
+}
+/* which placed element is under world point w? innermost (smallest) wins; small tolerance around edges */
+function nodeAt(w, exclude) {
+  const tol = LINK_SNAP / cam.scale;
+  let best = null, bestScore = Infinity;
+  placedIds().forEach(id => {
+    if (id === exclude) return;
+    const p = curView().placements[id];
+    const dx = Math.max(p.x - w.x, 0, w.x - (p.x + p.w)), dy = Math.max(p.y - w.y, 0, w.y - (p.y + p.h));
+    const dist = Math.hypot(dx, dy);
+    if (dist > tol) return;
+    const score = (dist > 0 ? 1e9 + dist : 0) + p.w * p.h; // inside beats near; then smaller beats larger
+    if (score < bestScore) { bestScore = score; best = id; }
+  });
+  return best;
 }
 function onLinkMove(ev) {
   if (!linking) return;
   const r = stage.getBoundingClientRect();
-  const w = toWorld(ev.clientX - r.left, ev.clientY - r.top);
-  const c = center(linking.from);
-  if (!linking.line) { linking.line = E('line', { stroke: PINK, 'stroke-width': 2, 'stroke-dasharray': '5 4', 'marker-end': 'url(#arrow)' }); svg.querySelector('g').appendChild(linking.line); }
-  linking.line.setAttribute('x1', c.x); linking.line.setAttribute('y1', c.y);
-  linking.line.setAttribute('x2', w.x); linking.line.setAttribute('y2', w.y);
+  linking.pt = toWorld(ev.clientX - r.left, ev.clientY - r.top);
+  linking.to = nodeAt(linking.pt, linking.from);
+  drawLinkPreview();
 }
-function onLinkUp(ev) {
+function drawLinkPreview() {
+  const root = svg.querySelector('g'); if (!root || !linking) return;
+  let lay = root.querySelector('#linkLayer');
+  if (!lay) { lay = E('g', { id: 'linkLayer', 'pointer-events': 'none' }); root.appendChild(lay); }
+  while (lay.firstChild) lay.removeChild(lay.firstChild);
+  const a = nodeRect(linking.from); if (!a || !linking.pt) return;
+  const ca = center(linking.from);
+  let p2 = linking.pt;
+  if (linking.to) {
+    const b = nodeRect(linking.to), cb = center(linking.to);
+    lay.appendChild(E('rect', { x: b.x - 5, y: b.y - 5, width: b.w + 10, height: b.h + 10, rx: 12, class: 'linktarget' }));
+    p2 = edgePoint(b, cb, ca);
+  }
+  const p1 = edgePoint(a, ca, p2);
+  lay.appendChild(E('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: PINK, 'stroke-width': 2 / Math.max(cam.scale, .5), 'stroke-dasharray': '6 4', 'marker-end': 'url(#arrowPink)' }));
+  if (!linking.to) lay.appendChild(E('circle', { cx: p2.x, cy: p2.y, r: 4, fill: PINK }));
+}
+function endLink() {
   window.removeEventListener('mousemove', onLinkMove); window.removeEventListener('mouseup', onLinkUp);
-  if (!linking) return;
-  const tgt = document.elementFromPoint(ev.clientX, ev.clientY);
-  const g = tgt && tgt.closest ? tgt.closest('[data-id]') : null;
-  const toId = g && g.getAttribute('data-id');
-  const from = linking.from; linking = null;
-  if (toId && toId !== from) { addRelationship(from, toId); }
-  else draw();
+  window.removeEventListener('keydown', onLinkKey);
+  const l = linking; linking = null; return l;
+}
+function onLinkKey(ev) { if (ev.key === 'Escape') { endLink(); draw(); } }
+function onLinkUp() {
+  const l = endLink(); if (!l) return;
+  if (l.to && l.to !== l.from) addRelationship(l.from, l.to);
+  else { draw(); if (l.pt && !nodeAt(l.pt)) toast('요소 위에서 놓아야 관계가 만들어져요.'); }
 }
 function addRelationship(source, target) {
-  // avoid exact duplicate
+  // avoid exact duplicate — select the existing one instead
   const dup = Object.values(doc.rels).find(r => r.source === source && r.target === target);
+  if (dup) { selRel = dup.id; sel.clear(); draw(); renderInspector(); renderTree(); toast('이미 있는 관계예요.'); return; }
   const r = { id: uid('r'), source, target, label: '사용', tech: '', desc: '' };
   doc.rels[r.id] = r; selRel = r.id; sel.clear();
   commit(); afterStructuralChange();
@@ -938,7 +990,7 @@ function modalConfirm(title, body, onOk, danger) {
 /* ============================================================
    THEME
    ============================================================ */
-function applyTheme() { document.documentElement.setAttribute('data-theme', theme); localStorage.setItem('c4.theme', theme); draw(); }
+function applyTheme() { document.documentElement.setAttribute('data-theme', theme); document.documentElement.setAttribute('data-seed-color-mode', theme === 'dark' ? 'dark-only' : 'light-only'); localStorage.setItem('c4.theme', theme); draw(); }
 function toggleTheme() { theme = theme === 'light' ? 'dark' : 'light'; applyTheme(); }
 
 /* ============================================================
@@ -1086,6 +1138,12 @@ if (!isElectron) window.addEventListener('keydown', e => {
    INIT
    ============================================================ */
 window.addEventListener('resize', resize);
+// the stage also changes size when the inspector panel opens/closes — keep the SVG viewBox in sync
+// (otherwise the drawing gets scaled and mouse positions no longer match elements)
+if (window.ResizeObserver) new ResizeObserver(() => {
+  const r = stage.getBoundingClientRect();
+  if (Math.abs(r.width - VB.w) > .5 || Math.abs(r.height - VB.h) > .5) resize();
+}).observe(stage);
 applyTheme();
 resize();
 loadDoc(newDoc());

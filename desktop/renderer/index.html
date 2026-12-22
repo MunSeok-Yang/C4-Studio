@@ -1,22 +1,24 @@
 <!DOCTYPE html>
-<html lang="ko" data-theme="light">
+<html lang="ko" data-theme="light" data-seed-color-mode="light-only">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'">
 <title>C4 Studio</title>
+<link rel="stylesheet" href="vendor/seed/seed-base.min.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app">
   <div class="topbar">
-    <div class="brand">C4&nbsp;<b>스튜디오</b></div>
+    <div class="brand"><span class="brand-mark">C4</span><span>C4 <b>스튜디오</b></span></div>
     <div class="crumbs" id="crumbs"></div>
     <div class="spacer"></div>
-    <button class="tbtn icon" id="btnTheme" title="테마 전환 (Ctrl/Cmd+J)">🌓</button>
-    <button class="tbtn" id="btnExport">내보내기 ▾</button>
-    <button class="tbtn" id="btnOpen">열기</button>
-    <button class="tbtn prim" id="btnSave">저장</button>
+    <button class="tbtn icon ghost" id="btnTheme" title="테마 전환 (Ctrl/Cmd+J)" aria-label="테마 전환"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    <span class="tdiv"></span>
+    <button class="tbtn" id="btnExport">내보내기 <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button class="tbtn" id="btnOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>열기</button>
+    <button class="tbtn prim" id="btnSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M8 3v5h7"/><path d="M8 21v-7h8v7"/></svg>저장</button>
   </div>
 
   <div class="main" id="main">
@@ -25,7 +27,7 @@
       <h3 id="palTitle">요소 추가</h3>
       <div class="palette" id="palette"></div>
       <p class="pHint" id="palHint"></p>
-      <div class="treeSearch"><input id="treeSearch" placeholder="요소·관계 검색"></div>
+      <div class="treeSearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="treeSearch" placeholder="요소·관계 검색"></div>
       <div class="tree" id="tree"></div>
     </aside>
 
@@ -34,9 +36,9 @@
       <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
       <div class="emptyhint" id="emptyHint" hidden><div></div></div>
       <div class="zoomwrap">
-        <button id="zOut" title="축소">−</button>
+        <button id="zOut" title="축소" aria-label="축소"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
         <button class="zval" id="zVal" title="화면 맞춤">100%</button>
-        <button id="zIn" title="확대">+</button>
+        <button id="zIn" title="확대" aria-label="확대"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
       </div>
     </section>
 
