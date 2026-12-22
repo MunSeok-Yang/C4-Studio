@@ -29,9 +29,10 @@
   <div class="main" id="main">
     <!-- left: palette + model tree -->
     <aside class="side">
-      <h3 id="palTitle">요소 추가</h3>
+      <div class="sideHead"><h3 id="palTitle">요소 추가</h3><button class="hintBtn" id="hintOpen" title="도움말 보기" aria-label="도움말 보기" hidden>?</button></div>
       <div class="palette" id="palette"></div>
-      <p class="pHint" id="palHint"></p>
+      <div class="pHint" id="palHint"><ul id="palHintText"></ul><button id="hintClose" title="도움말 닫기" aria-label="도움말 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="sideHead tree-head"><h3>구조</h3></div>
       <div class="treeSearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="treeSearch" placeholder="요소·관계 검색"></div>
       <div class="tree" id="tree"></div>
     </aside>

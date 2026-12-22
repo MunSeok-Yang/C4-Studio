@@ -491,12 +491,16 @@ function renderPalette() {
     pal.appendChild(d);
   });
   const hints = {
-    context: '사람과 소프트웨어 시스템을 놓으세요. 시스템을 더블클릭하면 그 내부(컨테이너)로 들어갑니다.',
-    container: '이 시스템을 이루는 컨테이너를 놓으세요. 컨테이너를 더블클릭하면 컴포넌트로 들어갑니다.',
-    component: '이 컨테이너 안의 컴포넌트를 놓으세요.',
-    deployment: '배포 노드를 놓고, 그 위에 컨테이너 인스턴스를 올리세요. 컨테이너 사이 관계가 인스턴스 사이에 자동으로 그려집니다.'
+    context: '사람과 시스템을 끌어다 놓으세요. 시스템을 더블클릭하면 안(컨테이너)으로 들어가요.',
+    container: '점선 박스 안에 컨테이너를 놓으세요. 컨테이너를 더블클릭하면 컴포넌트로 들어가요.',
+    component: '점선 박스 안에 컴포넌트를 놓으세요.',
+    deployment: '배포 노드를 놓고 그 위에 컨테이너 인스턴스를 올리세요. 컨테이너 간 관계가 자동으로 그려져요.'
   };
-  $('#palHint').textContent = (hints[v.type] || '') + (hasBoundary(v) ? ' 점선 박스는 테두리를 끌어 옮기고, 더블클릭하면 상위 뷰로 돌아가요.' : '') + ' 관계는 요소 가장자리의 점을 끌어 다른 요소 위에 놓으면 만들어져요 (Alt+드래그도 돼요).';
+  const tips = [hints[v.type]];
+  if (hasBoundary(v)) tips.push('점선 박스: 테두리를 끌어 옮기고, 더블클릭하면 상위 뷰로 돌아가요.');
+  tips.push('관계: 요소 가장자리의 점을 다른 요소로 끌어다 놓으세요 (Alt+드래그도 돼요).');
+  $('#palHintText').innerHTML = tips.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('');
+  applyHintVisibility();
 }
 function paletteIcon(spec) {
   const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('fill', 'none'); g.setAttribute('stroke', 'currentColor'); g.setAttribute('stroke-width', '1.7');
@@ -516,38 +520,99 @@ function paletteIcon(spec) {
 
 /* ---------- element tree ---------- */
 function viewsUsing(eid) { return Object.values(doc.views).filter(v => v.placements[eid]).length; }
+let hintsHidden = false; try { hintsHidden = localStorage.getItem('c4.hints') === 'off'; } catch (_) {}
+function applyHintVisibility() { $('#palHint').hidden = hintsHidden; $('#hintOpen').hidden = !hintsHidden; }
+function setHints(show) { hintsHidden = !show; try { localStorage.setItem('c4.hints', show ? 'on' : 'off'); } catch (_) {} applyHintVisibility(); }
+
+/* ---------- 구조 tree: model outline that doubles as navigation ---------- */
+const collapsed = new Set();
+const ICON_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-8 8"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+const ICON_CTX = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3"/></svg>';
+const ICON_CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+/* the view an element "lives" in (where clicking it in the tree should take you) */
+function homeViewFor(e) {
+  if (e.kind === 'person' || e.kind === 'system') return landscapeView().id;
+  if (e.kind === 'container' && e.parentId && doc.elements[e.parentId]) return ensureChildView('container', e.parentId, 'container').id;
+  if (e.kind === 'component' && e.parentId && doc.elements[e.parentId]) return ensureChildView('component', e.parentId, 'component').id;
+  const dv = Object.values(doc.views).find(v => v.type === 'deployment' && v.placements[e.id]);
+  return dv ? dv.id : null;
+}
+function revealInView(id) {
+  const p = curView().placements[id]; if (!p) return;
+  const sx = cam.x + (p.x + p.w / 2) * cam.scale, sy = cam.y + (p.y + p.h / 2) * cam.scale;
+  if (sx < 40 || sy < 40 || sx > VB.w - 40 || sy > VB.h - 40) { cam.x = VB.w / 2 - (p.x + p.w / 2) * cam.scale; cam.y = VB.h / 2 - (p.y + p.h / 2) * cam.scale; }
+  draw();
+}
 function renderTree() {
   const t = $('#tree'); t.innerHTML = '';
+  const v = curView();
   const q = ($('#treeSearch').value || '').trim().toLowerCase();
   const match = e => !q || (e.name || '').toLowerCase().includes(q) || (e.tech || '').toLowerCase().includes(q) || (e.desc || '').toLowerCase().includes(q);
   const systems = Object.values(doc.elements).filter(e => e.kind === 'system');
   const people = Object.values(doc.elements).filter(e => e.kind === 'person');
   const deploy = Object.values(doc.elements).filter(e => ['node', 'infra', 'instance'].includes(e.kind));
 
+  const searching = !!q;
+  const subtreeMatch = e => match(e) || childrenOf(e.id).some(subtreeMatch);
   const group = (title) => { const g = document.createElement('div'); g.className = 'tgroup'; g.textContent = title; t.appendChild(g); };
+  const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+
+  // root: 시스템 컨텍스트 (always one click away)
+  const land = landscapeView();
+  const root = el('div', 'tnode troot' + (v.id === land.id ? ' scope' : ''));
+  root.appendChild(el('span', 'ticon', ICON_CTX));
+  root.appendChild(Object.assign(el('span', 'tname'), { textContent: '시스템 컨텍스트' }));
+  if (v.id === land.id) root.appendChild(Object.assign(el('span', 'tnow'), { textContent: '보는 중' }));
+  root.title = '시스템 컨텍스트 뷰로 이동';
+  root.onclick = () => { if (curViewId !== land.id) switchView(land.id); };
+  t.appendChild(root);
+
   const row = (e, depth) => {
-    if (!match(e) && !childrenOf(e.id).some(match)) return;
-    const d = document.createElement('div'); d.className = 'tnode' + (sel.has(e.id) ? ' sel' : '');
-    d.style.paddingLeft = (12 + depth * 14) + 'px';
-    const dot = document.createElement('span'); dot.className = 'tdot'; dot.style.background = tintColor(e); d.appendChild(dot);
-    const nm = document.createElement('span'); nm.className = 'tname'; nm.textContent = e.name || '(이름 없음)'; d.appendChild(nm);
-    if (!viewsUsing(e.id)) { const badge = document.createElement('span'); badge.className = 'tbadge'; badge.textContent = '미사용'; badge.title = '어느 다이어그램에도 놓이지 않은 요소예요'; d.appendChild(badge); }
-    d.onclick = () => selectFromTree(e.id);
-    d.ondblclick = () => drillInto(e.id);
+    if (!subtreeMatch(e)) return;
+    const kids = childrenOf(e.id).filter(k => k.kind === 'container' || k.kind === 'component');
+    const drillable = e.kind === 'system' || e.kind === 'container';
+    const isScope = v.scopeId === e.id && v.type !== 'deployment';
+    const inView = !!v.placements[e.id] || isScope;
+    const d = el('div', 'tnode' + (sel.has(e.id) ? ' sel' : '') + (isScope ? ' scope' : '') + (inView ? '' : ' off'));
+    d.style.paddingLeft = (8 + depth * 16) + 'px';
+    const open = kids.length && (searching || !collapsed.has(e.id));
+    const tw = el('button', 'ttwist' + (kids.length ? '' : ' none') + (open ? ' open' : ''), ICON_CHEV);
+    tw.tabIndex = -1; tw.title = open ? '접기' : '펼치기';
+    tw.onclick = ev => { ev.stopPropagation(); if (!kids.length) return; collapsed.has(e.id) ? collapsed.delete(e.id) : collapsed.add(e.id); renderTree(); };
+    d.appendChild(tw);
+    const dot = el('span', 'tdot'); dot.style.background = tintColor(e); d.appendChild(dot);
+    d.appendChild(Object.assign(el('span', 'tname'), { textContent: e.name || '(이름 없음)' }));
+    if (isScope) d.appendChild(Object.assign(el('span', 'tnow'), { textContent: '보는 중' }));
+    else if (!viewsUsing(e.id)) d.appendChild(Object.assign(el('span', 'tbadge'), { textContent: '미사용', title: '어느 다이어그램에도 놓이지 않은 요소예요' }));
+    if (drillable && !isScope) {
+      const ob = el('button', 'topen', ICON_OPEN); ob.title = (e.kind === 'system' ? '컨테이너' : '컴포넌트') + ' 뷰 열기';
+      ob.onclick = ev => { ev.stopPropagation(); drillInto(e.id); };
+      d.appendChild(ob);
+    }
+    d.title = isScope ? '지금 이 요소의 안을 보고 있어요' : inView ? '클릭: 선택 · 더블클릭: 안으로' : '클릭: 이 요소가 있는 뷰로 이동';
+    d.onclick = () => { if (isDoubleDown('tree:' + e.id) && drillable) { drillInto(e.id); return; } selectFromTree(e.id); };
     t.appendChild(d);
+    if (open) kids.forEach(k => row(k, depth + 1));
   };
-  if (systems.length) { group('소프트웨어 시스템'); systems.forEach(s => { row(s, 0); childrenOf(s.id).forEach(c => { row(c, 1); childrenOf(c.id).forEach(cc => row(cc, 2)); }); }); }
-  if (people.length) { group('사람'); people.forEach(p => row(p, 0)); }
-  if (deploy.length) { group('배포'); deploy.forEach(p => row(p, 0)); }
-  if (!systems.length && !people.length && !deploy.length) { const e = document.createElement('div'); e.className = 'tempty'; e.textContent = '아직 요소가 없어요. 왼쪽 위에서 요소를 캔버스로 끌어다 놓으세요.'; t.appendChild(e); }
+  const shown = systems.filter(subtreeMatch).length + people.filter(match).length;
+  systems.forEach(s => row(s, 1));
+  people.forEach(p => row(p, 1));
+  if (deploy.length && deploy.some(match)) { group('배포'); deploy.forEach(p => row(p, 1)); }
+  if (!systems.length && !people.length && !deploy.length) t.appendChild(Object.assign(el('div', 'tempty'), { textContent: '아직 요소가 없어요. 위에서 요소를 캔버스로 끌어다 놓으세요.' }));
+  else if (searching && !shown && !deploy.some(match)) t.appendChild(Object.assign(el('div', 'tempty'), { textContent: '검색 결과가 없어요.' }));
 }
 function selectFromTree(eid) {
-  // if element is placed in current view, select it; else offer to add
+  const e = doc.elements[eid]; if (!e) return;
   const v = curView();
-  if (v.placements[eid]) { sel = new Set([eid]); selRel = null; draw(); renderInspector(); renderTree(); }
-  else {
-    sel = new Set([eid]); selRel = null; renderInspector(); renderTree();
+  if (v.scopeId === eid && v.type !== 'deployment') return; // that's the dashed box you're in
+  if (v.placements[eid]) { sel = new Set([eid]); selRel = null; renderInspector(); renderTree(); revealInView(eid); return; }
+  // not here → jump to where it lives
+  const home = homeViewFor(e);
+  if (home && doc.views[home] && doc.views[home].placements[eid]) {
+    switchView(home); sel = new Set([eid]); selRel = null; renderInspector(); renderTree(); revealInView(eid); return;
   }
+  // nowhere to show it: select so the inspector can offer "이 뷰에 추가"
+  sel = new Set([eid]); selRel = null; renderInspector(); renderTree();
 }
 
 /* ---------- colors (official C4 palette — fixed across themes, like the web version) ---------- */
@@ -1303,6 +1368,8 @@ $('#zIn').onclick = () => zoomBy(1.2);
 $('#zOut').onclick = () => zoomBy(1 / 1.2);
 $('#zVal').onclick = () => fitView();
 $('#treeSearch').addEventListener('input', renderTree);
+$('#hintClose').onclick = () => setHints(false);
+$('#hintOpen').onclick = () => setHints(true);
 
 FileAPI.onMenu((action, payload) => {
   switch (action) {
