@@ -364,35 +364,77 @@ function afterStructuralChange() {
   renderCrumbs(); renderPalette(); renderTree(); renderInspector(); draw();
 }
 
-function renderCrumbs() {
-  const c = $('#crumbs'); c.innerHTML = '';
-  crumbPath().forEach((p, i) => {
-    if (i) { const a = document.createElement('span'); a.className = 'crumb-arrow'; a.textContent = '›'; c.appendChild(a); }
-    const b = document.createElement('button'); b.className = 'crumb' + (p.cur ? ' cur' : ''); b.textContent = p.label;
-    b.onclick = () => {
-      if (p.cur) return;
-      if (p.viewId) switchView(p.viewId);
-      else if (p.makeType) switchView(ensureChildView(p.makeType, p.scopeId, p.makeType === 'container' ? 'container' : 'component').id);
-    };
-    c.appendChild(b);
-  });
-  // view switcher
-  const sw = document.createElement('button'); sw.className = 'crumb'; sw.textContent = '뷰 ▾'; sw.title = '모든 뷰';
-  sw.onclick = (ev) => openViewMenu(ev.currentTarget);
-  c.appendChild(sw);
+/* ---------- top: 설계 | 배포 tabs, and the nav bar under it ---------- */
+let lastDesignViewId = null, lastDeployViewId = null;
+const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+function deployViews() { return Object.values(doc.views).filter(v => v.type === 'deployment').sort((a, b) => (a.order || 0) - (b.order || 0)); }
+function isDeployMode() { return curView().type === 'deployment'; }
+function goDesign() {
+  if (!isDeployMode()) return;
+  switchView(lastDesignViewId && doc.views[lastDesignViewId] ? lastDesignViewId : landscapeView().id);
 }
-
-function openViewMenu(anchor) {
-  const items = [];
-  const land = landscapeView();
-  items.push({ label: '◆ 시스템 컨텍스트', id: land.id });
-  Object.values(doc.views).filter(v => v.type === 'container').forEach(v => items.push({ label: '  ▸ ' + v.name, id: v.id }));
-  Object.values(doc.views).filter(v => v.type === 'component').forEach(v => items.push({ label: '    • ' + v.name, id: v.id }));
-  const deps = Object.values(doc.views).filter(v => v.type === 'deployment');
-  items.push({ sep: true });
-  deps.forEach(v => items.push({ label: '🖥 ' + v.name, id: v.id }));
-  items.push({ label: '＋ 새 배포 뷰', act: 'new-dep' });
-  simpleMenu(anchor, items, (it) => { if (it.act === 'new-dep') newDeploymentView(); else if (it.id) switchView(it.id); });
+function goDeploy() {
+  if (isDeployMode()) return;
+  const deps = deployViews();
+  if (!deps.length) { newDeploymentView(); return; }
+  switchView(lastDeployViewId && doc.views[lastDeployViewId] ? lastDeployViewId : deps[0].id);
+}
+function renderCrumbs() {
+  const v = curView(), dep = v.type === 'deployment';
+  if (dep) lastDeployViewId = v.id; else lastDesignViewId = v.id;
+  $('#tabDesign').classList.toggle('on', !dep); $('#tabDesign').setAttribute('aria-selected', String(!dep));
+  $('#tabDeploy').classList.toggle('on', dep); $('#tabDeploy').setAttribute('aria-selected', String(dep));
+  const nav = $('#navbar'); nav.innerHTML = '';
+  const add = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; nav.appendChild(n); return n; };
+  if (!dep) {
+    // breadcrumb: 시스템 컨텍스트 › 결제 시스템 › API 서버
+    const path = crumbPath();
+    path.forEach((p, i) => {
+      if (i) add('span', 'navSep', CHEV);
+      const b = add('button', 'navCrumb' + (p.cur ? ' cur' : ''));
+      b.textContent = p.label; b.title = p.cur ? '현재 뷰' : p.label + '(으)로 이동';
+      if (p.cur) b.setAttribute('aria-current', 'page');
+      b.onclick = () => {
+        if (p.cur) return;
+        if (p.viewId) switchView(p.viewId);
+        else if (p.makeType) switchView(ensureChildView(p.makeType, p.scopeId, p.makeType === 'container' ? 'container' : 'component').id);
+      };
+    });
+    add('span', 'navTag', VIEW_LABEL[v.type] + ' 뷰');
+  } else {
+    // deployment views as tabs
+    deployViews().forEach(dv => {
+      const b = add('button', 'navChip' + (dv.id === v.id ? ' cur' : ''));
+      b.textContent = dv.name || '배포'; b.title = '더블클릭: 이름 바꾸기 · 우클릭: 메뉴';
+      b.onclick = () => { if (dv.id !== curViewId) switchView(dv.id); };
+      b.ondblclick = () => renameDeployView(dv.id);
+      b.oncontextmenu = (ev) => { ev.preventDefault(); simpleMenu(b, [{ label: '이름 바꾸기', act: 'rename' }, { label: '배포 뷰 삭제', act: 'del' }], it => it.act === 'rename' ? renameDeployView(dv.id) : confirmDeleteDeployView(dv.id)); };
+    });
+    const nb = add('button', 'navAdd', PLUS + '<span>새 배포 뷰</span>'); nb.onclick = newDeploymentView;
+  }
+}
+function renameDeployView(id) {
+  const v = doc.views[id]; if (!v) return;
+  modalPrompt('배포 뷰 이름 바꾸기', '뷰 이름', v.name, name => { if (!name) return false; v.name = name.slice(0, 80); commit(); renderCrumbs(); return true; });
+}
+function confirmDeleteDeployView(id) {
+  const v = doc.views[id]; if (!v) return;
+  // deployment-only elements (nodes / instances) that live in no other view go with it
+  const orphans = Object.keys(v.placements).filter(eid => doc.elements[eid] && KIND[doc.elements[eid].kind].lvl === 'dep' && viewsUsing(eid) === 1);
+  const body = `“${v.name}” 뷰를 삭제할까요?` + (orphans.length ? `\n이 뷰에만 있는 배포 노드·인스턴스 ${orphans.length}개도 함께 삭제돼요.` : '');
+  openModal(`<h2>배포 뷰 삭제</h2><p style="white-space:pre-line;color:var(--mute);line-height:1.6">${esc(body)}</p>
+    <div class="mrow"><button id="mCancel">취소</button><button class="danger" id="mOk">삭제</button></div><p class="mkeys">Enter 삭제 · Esc 취소</p>`);
+  $('#mOk').onclick = () => {
+    closeModal();
+    orphans.forEach(eid => delete doc.elements[eid]);
+    for (const rid in doc.rels) { const r = doc.rels[rid]; if (!doc.elements[r.source] || !doc.elements[r.target]) delete doc.rels[rid]; }
+    delete doc.views[id];
+    const rest = deployViews();
+    curViewId = rest.length ? rest[0].id : (lastDesignViewId && doc.views[lastDesignViewId] ? lastDesignViewId : landscapeView().id);
+    sel.clear(); selRel = null; commit(); switchView(curViewId); toast('배포 뷰를 삭제했어요. (Ctrl+Z로 되돌리기)');
+  };
+  $('#mCancel').onclick = closeModal; $('#mOk').focus();
 }
 
 function newDeploymentView() {
@@ -489,7 +531,7 @@ function renderTree() {
     d.style.paddingLeft = (12 + depth * 14) + 'px';
     const dot = document.createElement('span'); dot.className = 'tdot'; dot.style.background = tintColor(e); d.appendChild(dot);
     const nm = document.createElement('span'); nm.className = 'tname'; nm.textContent = e.name || '(이름 없음)'; d.appendChild(nm);
-    const used = viewsUsing(e.id); const badge = document.createElement('span'); badge.className = 'tbadge'; badge.textContent = used ? ('뷰 ' + used) : '미사용'; d.appendChild(badge);
+    if (!viewsUsing(e.id)) { const badge = document.createElement('span'); badge.className = 'tbadge'; badge.textContent = '미사용'; badge.title = '어느 다이어그램에도 놓이지 않은 요소예요'; d.appendChild(badge); }
     d.onclick = () => selectFromTree(e.id);
     d.ondblclick = () => drillInto(e.id);
     t.appendChild(d);
@@ -1024,8 +1066,8 @@ function fitView() {
 /* drill-down */
 function drillInto(id) {
   const e = doc.elements[id]; if (!e) return;
-  if (e.kind === 'system') { switchView(ensureChildView('container', id, 'container').id); commit(); setDirty(dirty || true); toast(e.name + ' · 컨테이너 뷰'); }
-  else if (e.kind === 'container' && curView().type !== 'deployment') { switchView(ensureChildView('component', id, 'component').id); commit(); toast(e.name + ' · 컴포넌트 뷰'); }
+  if (e.kind === 'system') { switchView(ensureChildView('container', id, 'container').id); commit(); setDirty(dirty || true); }
+  else if (e.kind === 'container' && curView().type !== 'deployment') { switchView(ensureChildView('component', id, 'component').id); commit(); }
   else { // not drillable -> focus name in inspector
     sel = new Set([id]); selRel = null; renderInspector(); draw();
     const nf = $('#inspName'); if (nf) { nf.focus(); nf.select(); }
@@ -1054,7 +1096,6 @@ function renderElemInspector(ins, id) {
     ${fld('설명', `<textarea id="inspDesc" maxlength="600">${esc(e.desc)}</textarea>`)}
     ${['container', 'component', 'node', 'infra'].includes(e.kind) ? fld('기술', `<input id="inspTech" maxlength="120" placeholder="${e.kind === 'node' || e.kind === 'infra' ? '예: AWS EC2, Kubernetes' : '예: Spring Boot, PostgreSQL'}" value="${esc(e.tech)}">`) : ''}
     ${e.kind === 'instance' ? fld('어느 컨테이너의 인스턴스', `<select id="inspOf">${contOpts || '<option value="">(컨테이너 없음)</option>'}</select>`) : ''}
-    <div class="insp-note">이 요소가 쓰인 뷰: ${viewsUsing(id)}곳</div>
     <div class="insp-actions">
       ${drillable ? `<button id="inspDrill">↳ ${e.kind === 'system' ? '컨테이너' : '컴포넌트'} 뷰 열기</button>` : ''}
       ${inView ? `<button id="inspRemove">이 뷰에서 빼기</button>` : `<button id="inspAdd">이 뷰에 추가</button>`}
@@ -1255,6 +1296,8 @@ if (isElectron) FileAPI.onDiscardResult(async r => {
 $('#btnSave').onclick = () => doSave(false);
 $('#btnOpen').onclick = () => guard(() => doOpen());
 $('#btnTheme').onclick = toggleTheme;
+$('#tabDesign').onclick = goDesign;
+$('#tabDeploy').onclick = goDeploy;
 $('#btnExport').onclick = (e) => simpleMenu(e.currentTarget, [{ label: 'PNG로 내보내기', act: 'png' }, { label: 'SVG로 내보내기', act: 'svg' }], it => it.act === 'png' ? exportPNG() : exportSVG());
 $('#zIn').onclick = () => zoomBy(1.2);
 $('#zOut').onclick = () => zoomBy(1 / 1.2);

@@ -63,7 +63,7 @@ input,textarea,select{font-family:inherit;color:inherit}
 *::-webkit-scrollbar-thumb:hover{background:var(--seed-color-fg-placeholder);background-clip:padding-box;border:3px solid transparent}
 
 /* ---------- layout ---------- */
-#app{display:grid;grid-template-rows:auto 1fr;height:100vh}
+#app{display:grid;grid-template-rows:auto auto 1fr;height:100vh}
 
 .topbar{
   display:flex;align-items:center;gap:var(--seed-dimension-x2);
@@ -73,7 +73,7 @@ input,textarea,select{font-family:inherit;color:inherit}
 .brand{
   display:flex;align-items:center;gap:var(--seed-dimension-x2);
   font-weight:var(--seed-font-weight-bold);font-size:var(--seed-font-size-t5-static);
-  letter-spacing:-.02em;white-space:nowrap;margin-right:var(--seed-dimension-x3)
+  letter-spacing:-.02em;white-space:nowrap;margin-right:var(--seed-dimension-x4)
 }
 .brand-mark{
   width:28px;height:28px;border-radius:var(--seed-radius-r2);
@@ -82,19 +82,50 @@ input,textarea,select{font-family:inherit;color:inherit}
 }
 .brand b{font-weight:var(--seed-font-weight-bold);color:var(--brand-fg)}
 
-/* breadcrumbs → SEED chip style */
-.crumbs{display:flex;align-items:center;gap:var(--seed-dimension-x1);flex:1;min-width:0;overflow:hidden;flex-wrap:wrap}
-.crumb{
-  display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 var(--seed-dimension-x3);
-  border-radius:var(--seed-radius-full);border:1px solid var(--line-strong);background:var(--panel);
-  font-size:var(--seed-font-size-t3-static);font-weight:var(--seed-font-weight-medium);color:var(--mute-2);
-  max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease)
+/* 설계 | 배포 — SEED segmented control */
+.modeTabs{display:inline-flex;gap:2px;padding:3px;border-radius:var(--seed-radius-r2_5);background:var(--panel-2)}
+.modeTabs button{
+  height:30px;min-width:64px;padding:0 var(--seed-dimension-x3);border:none;border-radius:var(--seed-radius-r2);
+  background:transparent;color:var(--mute-2);font-size:var(--seed-font-size-t4-static);font-weight:var(--seed-font-weight-bold);
+  transition:background var(--dur) var(--ease),color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)
 }
-.crumb:hover{background:var(--hover)}
-.crumb.cur{background:var(--seed-color-bg-neutral-inverted);color:var(--seed-color-fg-neutral-inverted);border-color:transparent;font-weight:var(--seed-font-weight-bold)}
-.crumb .sep{color:var(--mute)}
-.crumb-arrow{color:var(--mute);font-size:var(--seed-font-size-t3-static)}
+.modeTabs button:hover{color:var(--ink)}
+.modeTabs button.on{background:var(--panel);color:var(--ink);box-shadow:var(--seed-shadow-s1)}
+
+/* nav bar under the top bar: breadcrumb (설계) or deployment view tabs (배포) */
+.navbar{
+  display:flex;align-items:center;gap:2px;min-height:44px;padding:0 var(--seed-dimension-x3);
+  background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap
+}
+.navbar::-webkit-scrollbar{height:0}
+.navCrumb{
+  height:30px;padding:0 var(--seed-dimension-x2);border:none;border-radius:var(--seed-radius-r1_5);background:transparent;
+  font-size:var(--seed-font-size-t4-static);font-weight:var(--seed-font-weight-medium);color:var(--mute-2);
+  max-width:260px;overflow:hidden;text-overflow:ellipsis;transition:background var(--dur) var(--ease),color var(--dur) var(--ease)
+}
+.navCrumb:hover{background:var(--hover);color:var(--ink)}
+.navCrumb.cur{color:var(--ink);font-weight:var(--seed-font-weight-bold);cursor:default}
+.navCrumb.cur:hover{background:transparent}
+.navSep{display:inline-grid;place-items:center;width:16px;color:var(--seed-color-fg-placeholder)}
+.navSep svg{width:14px;height:14px}
+.navTag{
+  margin-left:var(--seed-dimension-x2);padding:3px 8px;border-radius:var(--seed-radius-r1);
+  background:var(--brand-weak);color:var(--brand-fg);font-size:var(--seed-font-size-t2-static);font-weight:var(--seed-font-weight-bold)
+}
+.navChip{
+  height:30px;padding:0 var(--seed-dimension-x3);border:none;border-radius:var(--seed-radius-full);background:transparent;
+  font-size:var(--seed-font-size-t4-static);font-weight:var(--seed-font-weight-medium);color:var(--mute-2);
+  transition:background var(--dur) var(--ease),color var(--dur) var(--ease)
+}
+.navChip:hover{background:var(--hover);color:var(--ink)}
+.navChip.cur{background:var(--seed-color-bg-neutral-inverted);color:var(--seed-color-fg-neutral-inverted);font-weight:var(--seed-font-weight-bold)}
+.navAdd{
+  display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 var(--seed-dimension-x3);margin-left:var(--seed-dimension-x1);
+  border:1px dashed var(--line-strong);border-radius:var(--seed-radius-full);background:transparent;
+  font-size:var(--seed-font-size-t3-static);font-weight:var(--seed-font-weight-bold);color:var(--mute-2)
+}
+.navAdd:hover{border-color:var(--brand);color:var(--brand-fg);background:var(--brand-weak)}
+.navAdd svg{width:14px;height:14px}
 
 /* buttons → SEED ActionButton (small) */
 .tbtn{

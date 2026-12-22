@@ -12,7 +12,10 @@
 <div id="app">
   <div class="topbar">
     <div class="brand"><span class="brand-mark">C4</span><span>C4 <b>스튜디오</b></span></div>
-    <div class="crumbs" id="crumbs"></div>
+    <div class="modeTabs" role="tablist" aria-label="보기 모드">
+      <button role="tab" id="tabDesign" title="C4 설계 (컨텍스트 → 컨테이너 → 컴포넌트)">설계</button>
+      <button role="tab" id="tabDeploy" title="배포 뷰">배포</button>
+    </div>
     <div class="spacer"></div>
     <button class="tbtn icon ghost" id="btnTheme" title="테마 전환 (Ctrl/Cmd+J)" aria-label="테마 전환"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
     <span class="tdiv"></span>
@@ -20,6 +23,8 @@
     <button class="tbtn" id="btnOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>열기</button>
     <button class="tbtn prim" id="btnSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M8 3v5h7"/><path d="M8 21v-7h8v7"/></svg>저장</button>
   </div>
+
+  <nav class="navbar" id="navbar" aria-label="현재 위치"></nav>
 
   <div class="main" id="main">
     <!-- left: palette + model tree -->
