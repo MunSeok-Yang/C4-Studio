@@ -198,5 +198,6 @@ ipcMain.on('confirm-discard', async (e, payload) => {
     message: '저장하지 않은 변경 내용이 있어요.',
     detail: '계속하기 전에 저장할까요?'
   });
-  send('discard-result', { choice: r.response, next: payload }); // 0 save,1 dont,2 cancel
+  // own channel — the preload listens on 'discard-result', not on the 'menu' channel that send() uses
+  if (win) win.webContents.send('discard-result', { choice: r.response, next: payload }); // 0 save,1 dont,2 cancel
 });
